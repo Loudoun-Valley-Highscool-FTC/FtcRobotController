@@ -2,6 +2,7 @@ package org.firstinspires.ftc.teamcode.hardware;
 
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
@@ -41,7 +42,8 @@ public class RobotHardware {
     private DcMotor launcher;
     private Servo leftServo;
     private Servo rightServo;
-    private Servo guider;
+    private Servo guiderPositional;
+    private CRServo guiderContinuous;
     private IMU imu;
 
     private double launcherPower = LAUNCHER_POWER;
@@ -61,13 +63,20 @@ public class RobotHardware {
     public void init() {
         HardwareMap hardwareMap = opMode.hardwareMap;
 
-        backLeft  = hardwareMap.get(DcMotor.class, BACK_LEFT_NAME);
-        backRight = hardwareMap.get(DcMotor.class, BACK_RIGHT_NAME);
-        intake    = hardwareMap.get(DcMotor.class, INTAKE_NAME);
-        launcher  = hardwareMap.get(DcMotor.class, LAUNCHER_NAME);
-        leftServo  = hardwareMap.get(Servo.class, LEFT_SERVO_NAME);
-        rightServo = hardwareMap.get(Servo.class, RIGHT_SERVO_NAME);
-        guider     = hardwareMap.get(Servo.class, GUIDER_NAME);
+        try { backLeft  = hardwareMap.get(DcMotor.class, BACK_LEFT_NAME); } catch (Exception ignored) {}
+        try { backRight = hardwareMap.get(DcMotor.class, BACK_RIGHT_NAME); } catch (Exception ignored) {}
+        try { intake    = hardwareMap.get(DcMotor.class, INTAKE_NAME); } catch (Exception ignored) {}
+        try { launcher  = hardwareMap.get(DcMotor.class, LAUNCHER_NAME); } catch (Exception ignored) {}
+        try { leftServo  = hardwareMap.get(Servo.class, LEFT_SERVO_NAME); } catch (Exception ignored) {}
+        try { rightServo = hardwareMap.get(Servo.class, RIGHT_SERVO_NAME); } catch (Exception ignored) {}
+
+        try {
+            guiderPositional = hardwareMap.get(Servo.class, GUIDER_NAME);
+        } catch (Exception e1) {
+            try {
+                guiderContinuous = hardwareMap.get(CRServo.class, GUIDER_NAME);
+            } catch (Exception ignored) {}
+        }
 
         try {
             imu = hardwareMap.get(IMU.class, IMU_NAME);
@@ -206,16 +215,17 @@ public class RobotHardware {
     }
 
     public void setServoPositions(double position) {
-        leftServo.setPosition(position);
-        rightServo.setPosition(position);
+        if (leftServo != null) leftServo.setPosition(position);
+        if (rightServo != null) rightServo.setPosition(position);
     }
     
     public void guideAndShoot(boolean on) {
-        launcher.setPower(on ? launcherPower : 0);
-        guider.setPosition(on ? GUIDER_FEED : GUIDER_REST);
+        if (launcher != null) launcher.setPower(on ? launcherPower : 0);
+        feed(on);
     }
+
     public void Shoot(boolean on) {
-        launcher.setPower(on ? launcherPower : 0);
+        if (launcher != null) launcher.setPower(on ? launcherPower : 0);
     }
 
     public void changeLauncherPower(double delta) {
@@ -228,16 +238,28 @@ public class RobotHardware {
     }
 
     public void feed(boolean on) {
-        guider.setPosition(on ? GUIDER_FEED : GUIDER_REST);
+        if (guiderContinuous != null) {
+            guiderContinuous.setPower(on ? 1.0 : 0.0);
+        } else if (guiderPositional != null) {
+            guiderPositional.setPosition(on ? GUIDER_FEED : GUIDER_REST);
+        }
     }
 
-
     public void setGuiderPosition(double position) {
-        guider.setPosition(position);
+        if (guiderContinuous != null) {
+            guiderContinuous.setPower(position);
+        } else if (guiderPositional != null) {
+            guiderPositional.setPosition(position);
+        }
     }
 
     public double getGuiderPosition() {
-        return guider.getPosition();
+        if (guiderContinuous != null) {
+            return guiderContinuous.getPower();
+        } else if (guiderPositional != null) {
+            return guiderPositional.getPosition();
+        }
+        return 0.0;
     }
 
     public void stop() {
@@ -247,11 +269,12 @@ public class RobotHardware {
         rightReverseUntil = 0;
         lastDriveTime = System.nanoTime();
 
-        backLeft.setPower(0);
-        backRight.setPower(0);
-        intake.setPower(0);
-        launcher.setPower(0);
-        guider.setPosition(GUIDER_REST);
+        if (backLeft != null) backLeft.setPower(0);
+        if (backRight != null) backRight.setPower(0);
+        if (intake != null) intake.setPower(0);
+        if (launcher != null) launcher.setPower(0);
+        if (guiderContinuous != null) guiderContinuous.setPower(0);
+        if (guiderPositional != null) guiderPositional.setPosition(GUIDER_REST);
     }
 
     public double getHeadingDegrees() {

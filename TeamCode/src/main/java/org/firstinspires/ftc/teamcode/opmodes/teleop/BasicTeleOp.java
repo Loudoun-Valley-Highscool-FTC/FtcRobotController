@@ -46,6 +46,18 @@ public class BasicTeleOp extends LinearOpMode {
         waitForStart();
 
         while (opModeIsActive()) {
+            // Safety Stop Button (START or BACK button)
+            if (gamepad1.start || gamepad1.back) {
+                robot.stop();
+                intakeOn = false;
+                launcherOn = false;
+                servosOpen = false;
+                telemetry.addLine("[SAFETY STOP ACTIVATED]");
+                telemetry.update();
+                sleep(20);
+                continue;
+            }
+
             double drive = shape(-gamepad1.left_stick_y);
             double turn  = shape(gamepad1.right_stick_x) * TURN_SCALE;
             robot.arcadeDrive(drive, turn);
