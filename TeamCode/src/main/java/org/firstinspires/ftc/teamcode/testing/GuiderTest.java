@@ -17,8 +17,8 @@ public class GuiderTest extends LinearOpMode {
     public void runOpMode() {
         robot.init();
 
-        double position = RobotHardware.GUIDER_REST;
-        robot.setGuiderPosition(position);
+        double power = RobotHardware.GUIDER_REST;
+        robot.setGuiderPower(power);
 
         telemetry.update();
 
@@ -31,23 +31,23 @@ public class GuiderTest extends LinearOpMode {
 
         while (opModeIsActive()) {
             if (gamepad1.dpad_up && !prevUp) {
-                position = Math.min(1.0, position + STEP);
+                power = Math.min(1.0, power + STEP);
             } else if (gamepad1.dpad_down && !prevDown) {
-                position = Math.max(0.0, position - STEP);
+                power = Math.max(-1.0, power - STEP);
             }
             prevUp = gamepad1.dpad_up;
             prevDown = gamepad1.dpad_down;
 
             if (gamepad1.a) {
-                position = RobotHardware.GUIDER_FEED;
+                power = RobotHardware.GUIDER_FEED;
             } else if (gamepad1.b) {
-                position = RobotHardware.GUIDER_REST;
+                power = RobotHardware.GUIDER_REST;
             }
 
-            robot.setGuiderPosition(position);
+            robot.setGuiderPower(power);
 
-            telemetry.addData("Commanded position", "%.2f", position);
-            telemetry.addData("Servo reports", "%.2f", robot.getGuiderPosition());
+            telemetry.addData("Commanded power", "%.2f", power);
+            telemetry.addData("Servo reports", "%.2f", robot.getGuiderPower());
             telemetry.addData("FEED / REST", "%.2f / %.2f",
                     RobotHardware.GUIDER_FEED, RobotHardware.GUIDER_REST);
             telemetry.update();

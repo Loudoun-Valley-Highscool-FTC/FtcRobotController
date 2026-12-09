@@ -3,6 +3,7 @@ package org.firstinspires.ftc.teamcode.hardware;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
+import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.Servo;
 
@@ -23,6 +24,8 @@ public class RobotHardware {
     public static final double LAUNCHER_POWER_MAX  = 1.0;
     public static final double SERVO_OPEN      = 1.0;
     public static final double SERVO_CLOSED    = 0.0;
+    // Guider is a continuous-rotation servo: these are POWER levels, not positions.
+    // FEED runs it to feed game elements; REST (0.0) stops it.
     public static final double GUIDER_FEED     = 1.0;
     public static final double GUIDER_REST     = 0.0;
 
@@ -36,7 +39,7 @@ public class RobotHardware {
     private DcMotor launcher;
     private Servo leftServo;
     private Servo rightServo;
-    private Servo guider;
+    private CRServo guider;
 
     private double launcherPower = LAUNCHER_POWER;
 
@@ -61,11 +64,12 @@ public class RobotHardware {
         launcher  = hardwareMap.get(DcMotor.class, LAUNCHER_NAME);
         leftServo  = hardwareMap.get(Servo.class, LEFT_SERVO_NAME);
         rightServo = hardwareMap.get(Servo.class, RIGHT_SERVO_NAME);
-        guider     = hardwareMap.get(Servo.class, GUIDER_NAME);
+        guider     = hardwareMap.get(CRServo.class, GUIDER_NAME);
 
         backLeft.setDirection(DcMotorSimple.Direction.FORWARD);
         backRight.setDirection(DcMotorSimple.Direction.REVERSE);
         intake.setDirection(DcMotorSimple.Direction.REVERSE);
+        guider.setDirection(DcMotorSimple.Direction.REVERSE);
 
         backLeft.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         backRight.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
@@ -186,7 +190,7 @@ public class RobotHardware {
     
     public void guideAndShoot(boolean on) {
         launcher.setPower(on ? launcherPower : 0);
-        guider.setPosition(on ? GUIDER_FEED : GUIDER_REST);
+        guider.setPower(on ? GUIDER_FEED : GUIDER_REST);
     }
     public void Shoot(boolean on) {
         launcher.setPower(on ? launcherPower : 0);
@@ -202,16 +206,16 @@ public class RobotHardware {
     }
 
     public void feed(boolean on) {
-        guider.setPosition(on ? GUIDER_FEED : GUIDER_REST);
+        guider.setPower(on ? GUIDER_FEED : GUIDER_REST);
     }
 
 
-    public void setGuiderPosition(double position) {
-        guider.setPosition(position);
+    public void setGuiderPower(double power) {
+        guider.setPower(power);
     }
 
-    public double getGuiderPosition() {
-        return guider.getPosition();
+    public double getGuiderPower() {
+        return guider.getPower();
     }
 
     public void stop() {
@@ -225,6 +229,6 @@ public class RobotHardware {
         backRight.setPower(0);
         intake.setPower(0);
         launcher.setPower(0);
-        guider.setPosition(GUIDER_REST);
+        guider.setPower(GUIDER_REST);
     }
 }
