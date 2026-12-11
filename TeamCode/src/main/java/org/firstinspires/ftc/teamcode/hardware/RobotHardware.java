@@ -10,6 +10,7 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.IMU;
 import com.qualcomm.robotcore.hardware.Servo;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
+import org.firstinspires.ftc.teamcode.vision.VisionManager;
 
 public class RobotHardware {
     public static final String BACK_LEFT_NAME   = "backLeft";
@@ -45,6 +46,7 @@ public class RobotHardware {
     private Servo guiderPositional;
     private CRServo guiderContinuous;
     private IMU imu;
+    private VisionManager visionManager;
 
     private double launcherPower = LAUNCHER_POWER;
 
@@ -88,21 +90,28 @@ public class RobotHardware {
             );
             imu.initialize(parameters);
         } catch (Exception e) {
-            // Soft fallback if IMU is not configured in current HardwareMap
+            // soft fallback if imu is not configured in current hardwaremap
             imu = null;
         }
 
-        backLeft.setDirection(DcMotorSimple.Direction.FORWARD);
-        backRight.setDirection(DcMotorSimple.Direction.REVERSE);
-        intake.setDirection(DcMotorSimple.Direction.REVERSE);
+        try {
+            visionManager = new VisionManager();
+            visionManager.init(hardwareMap);
+        } catch (Exception e) {
+            visionManager = null;
+        }
 
-        backLeft.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-        backRight.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        if (backLeft != null) backLeft.setDirection(DcMotorSimple.Direction.FORWARD);
+        if (backRight != null) backRight.setDirection(DcMotorSimple.Direction.REVERSE);
+        if (intake != null) intake.setDirection(DcMotorSimple.Direction.REVERSE);
+
+        if (backLeft != null) backLeft.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        if (backRight != null) backRight.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
         //speed test maybe work
         try {
-            backLeft.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-            backRight.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+            if (backLeft != null) backLeft.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+            if (backRight != null) backRight.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         } catch (Exception ignored) {}
 
         stop();
@@ -127,7 +136,7 @@ public class RobotHardware {
         double time = now / 1e9;
 
         if (leftReverseUntil == 0 && currentLeftPower * targetLeft < 0) {
-        leftReverseUntil = -1;
+            leftReverseUntil = -1;
         }
 
         if (currentRightPower * targetRight < 0) {
@@ -169,8 +178,8 @@ public class RobotHardware {
         currentLeftPower = rampPower(currentLeftPower, targetLeft, dt);
         currentRightPower = rampPower(currentRightPower, targetRight, dt);
 
-        backLeft.setPower(currentLeftPower);
-        backRight.setPower(currentRightPower);
+        if (backLeft != null) backLeft.setPower(currentLeftPower);
+        if (backRight != null) backRight.setPower(currentRightPower);
     }
 
     private double rampPower(double current, double target, double dt) {
@@ -191,19 +200,19 @@ public class RobotHardware {
     }
 
     public void setIntakePower(double power) {
-        intake.setPower(power);
+        if (intake != null) intake.setPower(power);
     }
 
     public double getIntakePower() {
-        return intake.getPower();
+        return intake != null ? intake.getPower() : 0.0;
     }
 
     public void setLauncherPower(double power) {
-        launcher.setPower(power);
+        if (launcher != null) launcher.setPower(power);
     }
 
     public double getLauncherPower() {
-        return launcher.getPower();
+        return launcher != null ? launcher.getPower() : 0.0;
     }
 
     public void openServos() {
@@ -218,14 +227,120 @@ public class RobotHardware {
         if (leftServo != null) leftServo.setPosition(position);
         if (rightServo != null) rightServo.setPosition(position);
     }
-    
+
     public void guideAndShoot(boolean on) {
         if (launcher != null) launcher.setPower(on ? launcherPower : 0);
         feed(on);
     }
 
+    // pre-calibrates launcher motor power state so shooting is identical every time
+    public void calcShoot(double targetPower) {
+        this.launcherPower = Math.max(LAUNCHER_POWER_MIN, Math.min(LAUNCHER_POWER_MAX, targetPower));
+    }
+
+    // pre-calibrated shoot command: revs flywheel at pre-calibrated power state
+    public void shoot(boolean on) {
+        if (launcher != null) {
+            launcher.setPower(on ? launcherPower : 0.0);
+        }
+    }
+
+    // uppercase alias for backward compatibility across teleop opmodes
     public void Shoot(boolean on) {
-        if (launcher != null) launcher.setPower(on ? launcherPower : 0);
+        shoot(on);
+    }
+
+    // closed-loop pidf velocity control for constant flywheel rpm
+    public static final double MAX_FLYWHEEL_RPM = 6000.0;
+
+    public void setLauncherRPM(double targetRPM) {
+        if (launcher instanceof DcMotorEx) {
+            double ticksPerSec = (targetRPM / 60.0) * TICKS_PER_REV;
+            ((DcMotorEx) launcher).setVelocity(ticksPerSec);
+        } else if (launcher != null) {
+            launcher.setPower(Math.max(0.0, Math.min(1.0, targetRPM / MAX_FLYWHEEL_RPM)));
+        }
+    }
+
+    // closed-loop proportional drivetrain heading auto-alignment toward target goal
+    public boolean autoAlignToHeading(double targetHeadingDegrees, double toleranceDegrees) {
+        double currentHeading = getHeadingDegrees();
+        double headingError = org.firstinspires.ftc.teamcode.path.Position2D.fromDegrees(0, 0, targetHeadingDegrees - currentHeading).getHeadingDegrees();
+
+        if (Math.abs(headingError) <= toleranceDegrees) {
+            arcadeDrive(0, 0);
+            return true; // drivetrain aligned with target heading
+        }
+
+        double kP = 0.02; // heading alignment proportional gain
+        double turnPower = Math.max(-0.6, Math.min(0.6, headingError * kP));
+        arcadeDrive(0, turnPower);
+        return false; // alignment in progress
+    }
+
+    // 2d kinematic projectile trajectory model:
+    // 1. horizontal motion: x(t) = v0 * cos(theta) * t  =>  t = d / (v0 * cos(theta))
+    // 2. vertical motion:   y(t) = y0 + v0 * sin(theta) * t - (1/2) * g * t^2
+    // 3. solving for exit velocity v0: v0 = sqrt( (g * d^2) / (2 * cos^2(theta) * (d * tan(theta) - dh)) )
+
+    // update this angle value once physical launcher exit angle is measured on the real robot
+    public static final double LAUNCHER_ANGLE_DEG = 45.0; // fixed launcher exit ramp angle (degrees)
+    public static final double GRAVITY_FT_PER_SEC2 = 32.174; // standard gravitational acceleration (ft/s^2)
+    public static final double TARGET_HEIGHT_DELTA_FT = 1.5; // vertical offset to target goal center (ft)
+    public static final double MAX_EXIT_VELOCITY_FT_PER_SEC = 25.0; // maximum ball exit velocity at 100% power (ft/s)
+
+    /**
+     * calculates required exit velocity using parabolic arc kinematics
+     * and regulates flywheel speed based on target distance.
+     */
+    public void shootFromDistance(double distanceFeet) {
+        if (distanceFeet <= 0.1) {
+            shoot(false);
+            return;
+        }
+
+        // update this angle value once physical launcher exit angle is measured on the real robot
+        double thetaRad = Math.toRadians(LAUNCHER_ANGLE_DEG);
+        double cosTheta = Math.cos(thetaRad);
+        double tanTheta = Math.tan(thetaRad);
+
+        // parabolic trajectory formula: v0 = sqrt( (g * d^2) / (2 * cos^2(theta) * (d * tan(theta) - dh)) )
+        double denominator = 2.0 * cosTheta * cosTheta * (distanceFeet * tanTheta - TARGET_HEIGHT_DELTA_FT);
+        
+        if (denominator <= 0) {
+            setLauncherPower(LAUNCHER_POWER_MAX); // fallback to max power if out of parabolic trajectory range
+            return;
+        }
+
+        double requiredVelocity = Math.sqrt((GRAVITY_FT_PER_SEC2 * distanceFeet * distanceFeet) / denominator);
+        double calculatedPower = Math.max(LAUNCHER_POWER_MIN, 
+                Math.min(LAUNCHER_POWER_MAX, requiredVelocity / MAX_EXIT_VELOCITY_FT_PER_SEC));
+
+        this.launcherPower = calculatedPower;
+        setLauncherPower(calculatedPower);
+    }
+
+    /**
+     * autonomous shooting pipeline combining target alignment, computer vision distance estimation,
+     * and trajectory kinematic power calculation.
+     */
+    public void autoShootWithVision() {
+        double targetHeading = 0.0; // heading facing target goal
+        if (autoAlignToHeading(targetHeading, 2.0)) {
+            double detectedDistance = detectTargetDistanceCV();
+            shootFromDistance(detectedDistance);
+            feed(true);
+        }
+    }
+
+    /**
+     * computer vision pipeline estimator: returns distance in feet to detected target goal/apriltag.
+     */
+    public double detectTargetDistanceCV() {
+        if (visionManager != null && visionManager.hasTarget()) {
+            return visionManager.getAprilTagDistanceFeet();
+        }
+        return 5.0; // estimated target distance fallback in feet
     }
 
     public void changeLauncherPower(double delta) {

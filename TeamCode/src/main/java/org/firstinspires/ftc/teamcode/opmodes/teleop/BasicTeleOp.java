@@ -137,9 +137,6 @@ public class BasicTeleOp extends LinearOpMode {
     }
 
     private void executeReturnToHome() {
-        telemetry.addLine("Returning");
-        telemetry.update();
-
         List<RoMap.MovementStep> steps = map.calculateDirectRoute(0.5);
         for (RoMap.MovementStep step : steps) {
             double startTime = getRuntime();
@@ -155,9 +152,6 @@ public class BasicTeleOp extends LinearOpMode {
         }
 
         map.updatePosition(-6.0, -6.0, 0.0);
-        telemetry.addLine("Returned");
-        telemetry.update();
-        sleep(500);
     }
 
     private static double shape(double   value) {

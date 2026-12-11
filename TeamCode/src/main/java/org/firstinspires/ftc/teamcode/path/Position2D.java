@@ -13,7 +13,7 @@ public class Position2D {
         this(0.0, 0.0, 0.0);
     }
 
-    public Position2D(double x, double y) { //hopefully faster if rotation doesn't change
+    public Position2D(double x, double y) { // Optimized constructor for pure translation without heading change
         this.x = x;
         this.y = y;
         this.headingDegrees = 0.0;
@@ -22,7 +22,7 @@ public class Position2D {
         this.sin = 0.0;
     }
 
-    public Position2D(double x, double y, double headingDegrees) { //full calc
+    public Position2D(double x, double y, double headingDegrees) { // Primary constructor computing angle normalization and cached trig values
         this.x = x;
         this.y = y;
         this.headingDegrees = normalizeDegrees(headingDegrees);
@@ -30,7 +30,8 @@ public class Position2D {
         this.cos = Math.cos(this.headingRadians);
         this.sin = Math.sin(this.headingRadians);
     }
-//translate jsut in case
+
+    // Factory methods for angle unit conversions
     public static Position2D fromRadians(double x, double y, double radians) {
         return new Position2D(x, y, Math.toDegrees(radians));
     }
@@ -58,27 +59,27 @@ public class Position2D {
         return sin;
     }
 
-    public Position2D plus(double dx, double dy) { //only x, y no rotation
+    public Position2D plus(double dx, double dy) { // Translates spatial coordinates while maintaining heading
         return new Position2D(x + dx, y + dy, headingDegrees);
     }
 
-    public Position2D plus(Position2D delta) { //full
+    public Position2D plus(Position2D delta) { // Adds spatial coordinates and relative heading change
         return new Position2D(x + delta.x, y + delta.y, headingDegrees + delta.headingDegrees);
     }
 
-    public Position2D rotateHeading(double deltaDegrees) { //rotation
+    public Position2D rotateHeading(double deltaDegrees) { // Rotates heading orientation in place
         return new Position2D(x, y, headingDegrees + deltaDegrees);
     }
 
-    public double distanceTo(Position2D target) { //for return to home nav
+    public double distanceTo(Position2D target) { // Computes Euclidean distance to target
         return Math.hypot(target.x - this.x, target.y - this.y);
     }
 
-    public double angleTo(Position2D target) { //for return to home nav
+    public double angleTo(Position2D target) { // Computes compass bearing angle to target
         return Math.toDegrees(Math.atan2(target.y - this.y, target.x - this.x));
     }
 
-    private static double normalizeDegrees(double degrees) { //fix big num degree
+    private static double normalizeDegrees(double degrees) { // Normalizes angle to standard range (-180, 180]
         double norm = degrees % 360.0;
         if (norm > 180.0) norm -= 360.0;
         if (norm <= -180.0) norm += 360.0;

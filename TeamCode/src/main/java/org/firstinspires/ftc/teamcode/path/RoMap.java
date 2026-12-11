@@ -135,7 +135,7 @@ public class RoMap {
         updatePosition(new Position2D(0, 0, headingDegrees), speed, timeSeconds, enforceBoundary);
     }
 
-    // Updates live position with vector calculations
+    // updates live position with vector calculations
     public void updatePosition(Position2D stepDirection, double speed, double timeSeconds, boolean enforceBoundary) {
         MovementStep step = new MovementStep(stepDirection, speed, timeSeconds);
 
@@ -155,7 +155,7 @@ public class RoMap {
         currentPosition = nextPosition;
     }
 
-    // Alias for updating position
+    // alias for updating position
     public void recordMovement(double headingDegrees, double speed, double timeSeconds) {
         updatePosition(headingDegrees, speed, timeSeconds, true);
     }
@@ -164,10 +164,10 @@ public class RoMap {
         updatePosition(stepDirection, speed, timeSeconds, true);
     }
 
-    //as crow flies
+    // calculates direct point-to-point straight vector route back to home
     public List<MovementStep> calculateDirectRoute(double speed) {
         List<MovementStep> steps = new ArrayList<>();
-        if (isOutOfBounds()) return steps; // RTH disabled if robot driven beyond field map
+        if (isOutOfBounds()) return steps; // return empty route if robot is driven beyond field boundaries
 
         double safeSpeed = (speed <= 0) ? 0.5 : speed;
         double distance = currentPosition.distanceTo(homePosition);
@@ -179,26 +179,26 @@ public class RoMap {
         return steps;
     }
 
-    //hug edge so no crash
+    // calculates perimeter wall-following route back to home
     public List<MovementStep> calculateEdgeRoute(double speed) {
         List<MovementStep> steps = new ArrayList<>();
-        if (isOutOfBounds()) return steps; // RTH disabled if robot driven beyond field map
+        if (isOutOfBounds()) return steps; // return empty route if robot is driven beyond field boundaries
         double safeSpeed = (speed <= 0) ? 0.5 : speed;
 
-        double edgeMargin = (fieldSizeMeters / 2.0) * 0.85; // Using configurable or constant safety margin
+        double edgeMargin = (fieldSizeMeters / 2.0) * 0.85; // standard 85% perimeter wall margin
         double edgeX = (currentPosition.getX() >= 0) ? edgeMargin : -edgeMargin;
 
         Position2D p1_wallEdge = new Position2D(edgeX, currentPosition.getY(), 0);
         Position2D p2_cornerEdge = new Position2D(edgeX, homePosition.getY(), 0);
 
-        //move to wall
+        // step 1: drive from current location to outer perimeter wall
         double dist1 = currentPosition.distanceTo(p1_wallEdge);
         if (dist1 > 0.001) {
             double head1 = currentPosition.angleTo(p1_wallEdge);
             steps.add(new MovementStep(head1, safeSpeed, dist1 / safeSpeed));
         }
 
-        //follow perimeter wall line to home corner
+        // step 2: follow perimeter wall line to home corner alignment
         double dist2 = p1_wallEdge.distanceTo(p2_cornerEdge);
         if (dist2 > 0.001) {
             double head2 = p1_wallEdge.angleTo(p2_cornerEdge);
