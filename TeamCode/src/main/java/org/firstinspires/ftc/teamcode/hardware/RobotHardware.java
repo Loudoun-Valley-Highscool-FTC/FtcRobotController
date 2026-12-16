@@ -16,6 +16,7 @@ public class RobotHardware {
     public static final String LEFT_SERVO_NAME  = "frontLeft";
     public static final String RIGHT_SERVO_NAME = "frontRight";
     public static final String GUIDER_NAME      = "guider";
+    public static final String WEBCAM_NAME      = "Webcam 1";
 
     public static final double DRIVE_SPEED     = 0.8;
     public static final double INTAKE_POWER    = 1.0;
@@ -145,10 +146,6 @@ public class RobotHardware {
 
         backLeft.setPower(currentLeftPower);
         backRight.setPower(currentRightPower);
-    }
-    public void flowerLaunch()
-    {
-        rampPower()
     }
     private double rampPower(double current, double target, double dt) {
         double rate = Math.abs(target) > Math.abs(current)
