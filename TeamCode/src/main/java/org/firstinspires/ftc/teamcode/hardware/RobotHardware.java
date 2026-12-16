@@ -2,6 +2,7 @@ package org.firstinspires.ftc.teamcode.hardware;
 
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.HardwareMap;
@@ -18,14 +19,15 @@ public class RobotHardware {
 
     public static final double DRIVE_SPEED     = 0.8;
     public static final double INTAKE_POWER    = 1.0;
-    public static final double LAUNCHER_POWER  = 1.0;  //1.0;
-    public static final double LAUNCHER_POWER_STEP = 0.05;
-    public static final double LAUNCHER_POWER_MIN  = 0.0;
-    public static final double LAUNCHER_POWER_MAX  = 1.0;
+    // Launcher uses encoder velocity control (ticks/sec) for consistent shots. Tune on field.
+    public static final double LAUNCHER_VELOCITY      = 1600;  // target ticks/sec
+    public static final double LAUNCHER_VELOCITY_STEP = 100;   // per dpad press
+    public static final double LAUNCHER_VELOCITY_MIN  = 0;
+    public static final double LAUNCHER_VELOCITY_MAX  = 2800;  // GoBILDA 5202/3/4 free speed (28 CPR @ 6000 RPM)
+    public static final double LAUNCHER_AT_SPEED_TOL  = 50;    // "at speed" window
     public static final double SERVO_OPEN      = 1.0;
     public static final double SERVO_CLOSED    = 0.0;
-    // Guider is a continuous-rotation servo: these are POWER levels, not positions.
-    // FEED runs it to feed game elements; REST (0.0) stops it.
+    // Guider is a continuous-rotation servo: these are powers, not positions (REST = stop).
     public static final double GUIDER_FEED     = 1.0;
     public static final double GUIDER_REST     = 0.0;
 
@@ -36,12 +38,12 @@ public class RobotHardware {
     private DcMotor backLeft;
     private DcMotor backRight;
     private DcMotor intake;
-    private DcMotor launcher;
+    private DcMotorEx launcher;
     private Servo leftServo;
     private Servo rightServo;
     private CRServo guider;
 
-    private double launcherPower = LAUNCHER_POWER;
+    private double launcherVelocity = LAUNCHER_VELOCITY;
 
     private double currentLeftPower = 0.0;
     private double currentRightPower = 0.0;
@@ -61,7 +63,7 @@ public class RobotHardware {
         backLeft  = hardwareMap.get(DcMotor.class, BACK_LEFT_NAME);
         backRight = hardwareMap.get(DcMotor.class, BACK_RIGHT_NAME);
         intake    = hardwareMap.get(DcMotor.class, INTAKE_NAME);
-        launcher  = hardwareMap.get(DcMotor.class, LAUNCHER_NAME);
+        launcher  = hardwareMap.get(DcMotorEx.class, LAUNCHER_NAME);
         leftServo  = hardwareMap.get(Servo.class, LEFT_SERVO_NAME);
         rightServo = hardwareMap.get(Servo.class, RIGHT_SERVO_NAME);
         guider     = hardwareMap.get(CRServo.class, GUIDER_NAME);
@@ -70,6 +72,9 @@ public class RobotHardware {
         backRight.setDirection(DcMotorSimple.Direction.REVERSE);
         intake.setDirection(DcMotorSimple.Direction.REVERSE);
         guider.setDirection(DcMotorSimple.Direction.REVERSE);
+
+        // Velocity control needs the encoder wired to the launcher's port.
+        launcher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
 
         backLeft.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         backRight.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
@@ -141,7 +146,10 @@ public class RobotHardware {
         backLeft.setPower(currentLeftPower);
         backRight.setPower(currentRightPower);
     }
-
+    public void flowerLaunch()
+    {
+        rampPower()
+    }
     private double rampPower(double current, double target, double dt) {
         double rate = Math.abs(target) > Math.abs(current)
                 ? ACCEL_RATE : DECEL_RATE;
@@ -159,6 +167,22 @@ public class RobotHardware {
         arcadeDrive(power, 0);
     }
 
+    /**
+     * Pivot in place with no acceleration ramp or reversal delay, so switching
+     * turn direction is instant (no cooldown). power > 0 turns right, < 0 left.
+     * Keeps the ramp state in sync so returning to arcadeDrive is still smooth.
+     */
+    public void pointTurn(double power) {
+        currentLeftPower  = power;
+        currentRightPower = -power;
+        leftReverseUntil  = 0;
+        rightReverseUntil = 0;
+        lastDriveTime = System.nanoTime();
+
+        backLeft.setPower(power);
+        backRight.setPower(-power);
+    }
+
     public void setIntakePower(double power) {
         intake.setPower(power);
     }
@@ -167,12 +191,13 @@ public class RobotHardware {
         return intake.getPower();
     }
 
-    public void setLauncherPower(double power) {
-        launcher.setPower(power);
+    public void setLauncherVelocity(double ticksPerSecond) {
+        launcher.setVelocity(ticksPerSecond);
     }
 
-    public double getLauncherPower() {
-        return launcher.getPower();
+    /** Actual measured flywheel velocity (ticks/sec) from the encoder. */
+    public double getLauncherVelocity() {
+        return launcher.getVelocity();
     }
 
     public void openServos() {
@@ -189,20 +214,25 @@ public class RobotHardware {
     }
     
     public void guideAndShoot(boolean on) {
-        launcher.setPower(on ? launcherPower : 0);
+        launcher.setVelocity(on ? launcherVelocity : 0);
         guider.setPower(on ? GUIDER_FEED : GUIDER_REST);
     }
     public void Shoot(boolean on) {
-        launcher.setPower(on ? launcherPower : 0);
+        launcher.setVelocity(on ? launcherVelocity : 0);
     }
 
-    public void changeLauncherPower(double delta) {
-        launcherPower = Math.max(LAUNCHER_POWER_MIN,
-                Math.min(LAUNCHER_POWER_MAX, launcherPower + delta));
+    /** True once the flywheel is spinning within tolerance of its target velocity. */
+    public boolean launcherAtSpeed() {
+        return Math.abs(launcher.getVelocity() - launcherVelocity) < LAUNCHER_AT_SPEED_TOL;
     }
 
-    public double getLauncherSetPower() {
-        return launcherPower;
+    public void changeLauncherVelocity(double delta) {
+        launcherVelocity = Math.max(LAUNCHER_VELOCITY_MIN,
+                Math.min(LAUNCHER_VELOCITY_MAX, launcherVelocity + delta));
+    }
+
+    public double getLauncherSetVelocity() {
+        return launcherVelocity;
     }
 
     public void feed(boolean on) {
@@ -228,7 +258,7 @@ public class RobotHardware {
         backLeft.setPower(0);
         backRight.setPower(0);
         intake.setPower(0);
-        launcher.setPower(0);
+        launcher.setVelocity(0);
         guider.setPower(GUIDER_REST);
     }
 }

@@ -31,7 +31,7 @@ public class BasicTeleOp extends LinearOpMode {
         robot.init();
         robot.closeServos();
 
-        telemetry.addLine("Initialized. Press PLAY to start.");
+        telemetry.addLine("Initialized. Press Play to start.");
         telemetry.update();
 
         waitForStart();
@@ -67,11 +67,11 @@ public class BasicTeleOp extends LinearOpMode {
             prevServoButton = servoButton;
 
             if (gamepad1.dpad_up && !prevDpadUp) {
-                robot.changeLauncherPower(RobotHardware.LAUNCHER_POWER_STEP);
+                robot.changeLauncherVelocity(RobotHardware.LAUNCHER_VELOCITY_STEP);
             }
             prevDpadUp = gamepad1.dpad_up;
             if (gamepad1.dpad_down && !prevDpadDown) {
-                robot.changeLauncherPower(-RobotHardware.LAUNCHER_POWER_STEP);
+                robot.changeLauncherVelocity(-RobotHardware.LAUNCHER_VELOCITY_STEP);
             }
             prevDpadDown = gamepad1.dpad_down;
 
@@ -83,7 +83,9 @@ public class BasicTeleOp extends LinearOpMode {
             telemetry.addData("Turn", "%.2f", turn);
             telemetry.addData("Intake", intakeOn ? "ON" : "off");
             telemetry.addData("Launcher", launcherOn ? "REVVING" : "off");
-            telemetry.addData("Launcher Power", "%.2f", robot.getLauncherSetPower());
+            telemetry.addData("Launcher Target", "%.0f t/s", robot.getLauncherSetVelocity());
+            telemetry.addData("Launcher Actual", "%.0f t/s", robot.getLauncherVelocity());
+            telemetry.addData("At Speed", robot.launcherAtSpeed() ? "YES" : "no");
             telemetry.addData("Servos", servosOpen ? "OPEN" : "closed");
             telemetry.addData("Guider", feeding ? "FEED" : "rest");
             telemetry.update();

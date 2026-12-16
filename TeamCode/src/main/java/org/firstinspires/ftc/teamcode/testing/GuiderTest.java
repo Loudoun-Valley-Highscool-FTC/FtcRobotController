@@ -24,8 +24,7 @@ public class GuiderTest extends LinearOpMode {
 
         waitForStart();
 
-        // Track previous button states so each press moves the servo once,
-        // instead of racing up/down while the button is held.
+        // Rising-edge tracking so each press nudges once (not while held).
         boolean prevUp = false;
         boolean prevDown = false;
 
