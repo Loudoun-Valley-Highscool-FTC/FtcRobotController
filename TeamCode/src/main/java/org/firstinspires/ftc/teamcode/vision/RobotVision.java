@@ -71,7 +71,7 @@ public class RobotVision {
 
     /**
      * The detection for a specific single tag id, or {@code null} if that tag is not
-     * currently in view. BIOBUZZ HIVE tags are clusters: use {@link #getUpwardCell}.
+     * currently in view. BIOBUZZ HIVE tags are clusters: use {@link #getCell}.
      */
     public AprilTagSingleDetection getTag(int id) {
         for (AprilTagDetection detection : getDetections()) {
@@ -84,23 +84,18 @@ public class RobotVision {
     }
 
     /**
-     * The highest visible HIVE CELL of our alliance (the upward one when both are in
-     * view), or {@code null} if neither is visible.
+     * One of our alliance's two HIVE CELLS (audience side or scoring table side), or
+     * {@code null} if it is not currently in view.
      */
-    public AprilTagClusterDetection getUpwardCell(boolean redAlliance) {
-        String colour = redAlliance ? "RED" : "BLUE";
-        AprilTagClusterDetection best = null;
+    public AprilTagClusterDetection getCell(boolean redAlliance, boolean audienceSide) {
+        String name = (redAlliance ? "RED " : "BLUE ") + (audienceSide ? "AUDIENCE" : "SCORING");
         for (AprilTagDetection detection : getDetections()) {
-            if (!(detection instanceof AprilTagClusterDetection) || detection.ftcPose == null) {
-                continue;
-            }
-            AprilTagClusterDetection cluster = (AprilTagClusterDetection) detection;
-            if (cluster.metadata.shortName.startsWith(colour)
-                    && (best == null || cluster.ftcPose.z > best.ftcPose.z)) {
-                best = cluster;
+            if (detection instanceof AprilTagClusterDetection && detection.ftcPose != null
+                    && ((AprilTagClusterDetection) detection).metadata.shortName.equals(name)) {
+                return (AprilTagClusterDetection) detection;
             }
         }
-        return best;
+        return null;
     }
 
     /** True once the camera is actively streaming frames. */

@@ -9,27 +9,34 @@ import org.firstinspires.ftc.teamcode.vision.RobotVision;
 import org.firstinspires.ftc.vision.apriltag.AprilTagClusterDetection;
 
 /**
- * BIOBUZZ autonomous (30 seconds).
+ * BIOBUZZ autonomous (30 seconds), following the team 38161 game plan:
  *
- * AUTO points: LEAVE (stop touching the wall) = 3, PARK (partly in your LOADING ZONE) = 5,
- * HIVE TIP = 20.
+ *   1. Leave the wall and drive under the HIVE on our side ("HOME").
+ *   2. Read the AprilTags. If the CELL on this side is up, shoot. If it is tipped down
+ *      towards us, drive to the other side of the HIVE and shoot from there.
+ *   3. Collect POLLEN from the bottom of a FLOWER, shoot from the other side, go HOME.
+ *   4. Pick up floor POLLEN, optionally shoot it, then end at the start (or PARK).
+ *
+ * AUTO points: LEAVE = 3, PARK (partly in your LOADING ZONE) = 5, HIVE TIP = 20.
+ * The start position does not count as PARK.
  *
  * Start position: BACK of the robot touching the perimeter wall, on your alliance's side,
- * not in the LOADING ZONE, holding 4 POLLEN. The field is the same for red and blue after a
- * 180 degree rotation, so the same routes work for both if you start in the matching spot.
+ * not in the LOADING ZONE, holding 4 POLLEN.
  *
  * Pick options on gamepad1 after INIT:
- *   D-pad left/right : routine        X : blue alliance     B : red alliance
- *   D-pad up/down    : start delay    Y : camera aim on/off
+ *   D-pad left/right : how much of the plan     X : blue alliance   B : red alliance
+ *   D-pad up/down    : start delay              A : which side of the HIVE we start on
+ *   Left bumper      : end at START or PARK     Y : camera on/off
+ *   Right bumper     : shoot the floor POLLEN or keep it
  *
  * TUNE BEFORE USING IN A MATCH: the drive is timed (no encoders), so every time in the
- * ROUTE tables below is a starting guess. Run it on the field, then change one number at a
- * time. Use a charged battery, because timed driving changes with battery voltage.
+ * ROUTE tables is a starting guess, and errors add up over a long run. Tune one stage at
+ * a time, in order. A stage is skipped if there is not enough time left to finish it.
  */
 @Autonomous(name = "BIOBUZZ Auto", group = "Autonomous", preselectTeleOp = "Basic TeleOp")
 public class BiobuzzAuto extends LinearOpMode {
 
-    private enum Routine { LEAVE_ONLY, LEAVE_AND_PARK, LEAVE_AND_SHOOT, SHOOT_AND_PARK }
+    private enum Routine { LEAVE_ONLY, LEAVE_AND_PARK, FIRST_SHOT, FLOWER_CYCLE, FULL_PLAN }
 
     private enum Move { DRIVE, TURN }
 
@@ -55,21 +62,60 @@ public class BiobuzzAuto extends LinearOpMode {
             new Step(Move.TURN, -0.4, 0.5),
             new Step(Move.DRIVE, 0.4, 1.5),
     };
-    private static final Step[] ROUTE_START_TO_SHOT = {
+    // HOME is under the HIVE on the side we start on, facing the CELL.
+    // Routes are also driven backwards to return, so only one direction needs tuning.
+    private static final Step[] ROUTE_START_TO_HOME = {
             new Step(Move.DRIVE, 0.4, 1.0),
             new Step(Move.TURN, 0.4, 0.4),
     };
-    private static final Step[] ROUTE_SHOT_TO_PARK = {
+    // Around to the other side of the HIVE, ending facing the other CELL.
+    private static final Step[] ROUTE_HOME_TO_OTHER = {
+            new Step(Move.TURN, -0.4, 0.45),
+            new Step(Move.DRIVE, 0.4, 0.8),
+            new Step(Move.TURN, 0.4, 0.45),
+            new Step(Move.DRIVE, 0.4, 1.2),
+            new Step(Move.TURN, 0.4, 0.45),
+            new Step(Move.DRIVE, 0.4, 0.8),
+            new Step(Move.TURN, 0.4, 0.45),
+    };
+    // Ends just short of the FLOWER, intake facing it.
+    private static final Step[] ROUTE_HOME_TO_FLOWER = {
+            new Step(Move.TURN, -0.4, 0.5),
+            new Step(Move.DRIVE, 0.4, 0.8),
+    };
+    private static final Step[] ROUTE_COLLECT_FLOWER = {
+            new Step(Move.DRIVE, 0.25, 0.5),
+    };
+    private static final Step[] ROUTE_FLOWER_TO_OTHER = {
+            new Step(Move.DRIVE, -0.4, 0.4),
+            new Step(Move.TURN, 0.4, 0.8),
+            new Step(Move.DRIVE, 0.4, 1.2),
+    };
+    private static final Step[] ROUTE_FLOOR_SWEEP = {
+            new Step(Move.TURN, 0.4, 0.5),
+            new Step(Move.DRIVE, 0.3, 1.0),
+    };
+    private static final Step[] ROUTE_HOME_TO_START = {
+            new Step(Move.TURN, -0.4, 0.4),
+            new Step(Move.DRIVE, -0.4, 1.0),
+    };
+    private static final Step[] ROUTE_HOME_TO_PARK = {
             new Step(Move.TURN, -0.4, 0.8),
             new Step(Move.DRIVE, 0.4, 1.5),
     };
+
+    // A CELL tag higher than this (camera Z, inches) counts as "up". Measure it with the
+    // AprilTag Test op mode from the HOME spot, once with the CELL up and once down.
+    private static final double CELL_UP_Z = 20.0;
+    private static final double LOOK_TIMEOUT = 1.0;
+    private static final double SHOOT_ESTIMATE = 4.0;   // seconds for one round of shots
+    private static final double AUTO_SECONDS = 30.0;
 
     // ---------------- Shooting ----------------
     private static final int    FEED_PULSES       = 4;     // one per preloaded POLLEN
     private static final double FEED_SECONDS      = 0.4;
     private static final double FEED_GAP_SECONDS  = 0.3;
     private static final double SPINUP_TIMEOUT    = 2.5;
-    private static final double STOP_SHOOTING_AT  = 22.0;  // leaves time to park
     private static final boolean INTAKE_WHILE_FEEDING = true;
 
     // ---------------- Camera aim (same values as Denver TeleOp) ----------------
@@ -87,7 +133,11 @@ public class BiobuzzAuto extends LinearOpMode {
 
     private Routine routine = Routine.LEAVE_ONLY; // safest choice if nothing is selected
     private boolean redAlliance = true;
-    private boolean useCameraAim = false;         // turn on after testing the camera
+    private boolean useCamera = false;            // turn on after testing the camera
+    private boolean startAudienceSide = true;     // which side of the HIVE we start on
+    private boolean endInPark = false;            // false = return to start (the game plan)
+    private boolean shootFloorPollen = true;
+    private boolean atHome = true;                // which side of the HIVE we are on
     private boolean visionReady = false;
     private int startDelay = 0;
 
@@ -132,34 +182,131 @@ public class BiobuzzAuto extends LinearOpMode {
         if (gamepad1.dpadDownWasPressed()) startDelay = Math.max(0, startDelay - 1);
         if (gamepad1.xWasPressed()) redAlliance = false;
         if (gamepad1.bWasPressed()) redAlliance = true;
-        if (gamepad1.yWasPressed()) useCameraAim = !useCameraAim;
+        if (gamepad1.yWasPressed()) useCamera = !useCamera;
+        if (gamepad1.aWasPressed()) startAudienceSide = !startAudienceSide;
+        if (gamepad1.leftBumperWasPressed()) endInPark = !endInPark;
+        if (gamepad1.rightBumperWasPressed()) shootFloorPollen = !shootFloorPollen;
 
-        telemetry.addData("Routine (dpad left/right)", routine);
+        telemetry.addData("Plan (dpad left/right)", routine);
         telemetry.addData("Alliance (X blue, B red)", redAlliance ? "RED" : "BLUE");
         telemetry.addData("Start delay (dpad up/down)", "%d s", startDelay);
-        telemetry.addData("Camera aim (Y)", !visionReady ? "no camera" : useCameraAim ? "ON" : "off");
+        telemetry.addData("Camera (Y)", !visionReady ? "no camera" : useCamera ? "ON" : "off");
+        telemetry.addData("Start side (A)", startAudienceSide ? "AUDIENCE" : "SCORING TABLE");
+        telemetry.addData("End at (left bumper)", endInPark ? "PARK" : "START");
+        telemetry.addData("Floor POLLEN (right bumper)", shootFloorPollen ? "shoot" : "keep");
         telemetry.update();
         sleep(20);
     }
 
     private void run(Routine selected) {
-        switch (selected) {
-            case LEAVE_ONLY:
-                follow(ROUTE_LEAVE);
-                break;
-            case LEAVE_AND_PARK:
-                follow(ROUTE_START_TO_PARK);
-                break;
-            case LEAVE_AND_SHOOT:
-                follow(ROUTE_START_TO_SHOT);
-                shootPreloads();
-                break;
-            case SHOOT_AND_PARK:
-                follow(ROUTE_START_TO_SHOT);
-                shootPreloads();
-                follow(ROUTE_SHOT_TO_PARK);
-                break;
+        if (selected == Routine.LEAVE_ONLY) {
+            follow(ROUTE_LEAVE);
+            return;
         }
+        if (selected == Routine.LEAVE_AND_PARK) {
+            follow(ROUTE_START_TO_PARK);
+            return;
+        }
+
+        // Steps 1 and 2: go under the HIVE and shoot the preloads.
+        robot.Shoot(true); // spin up on the way
+        follow(ROUTE_START_TO_HOME);
+        shootAtUpwardCell();
+        goHome();
+
+        // Step 3: FLOWER, then shoot from the other side.
+        double flowerCycle = seconds(ROUTE_HOME_TO_FLOWER) + seconds(ROUTE_COLLECT_FLOWER)
+                + seconds(ROUTE_FLOWER_TO_OTHER) + SHOOT_ESTIMATE + seconds(ROUTE_HOME_TO_OTHER);
+        if (selected != Routine.FIRST_SHOT && haveTimeFor(flowerCycle)) {
+            follow(ROUTE_HOME_TO_FLOWER);
+            robot.setIntakePower(RobotHardware.INTAKE_POWER);
+            follow(ROUTE_COLLECT_FLOWER);
+            robot.Shoot(true);
+            follow(ROUTE_FLOWER_TO_OTHER);
+            robot.setIntakePower(0);
+            atHome = false;
+            shootAtUpwardCell();
+            goHome();
+        }
+
+        // Step 4: floor POLLEN.
+        double floorCycle = 2 * seconds(ROUTE_FLOOR_SWEEP)
+                + (shootFloorPollen ? SHOOT_ESTIMATE : 0);
+        if (selected == Routine.FULL_PLAN && haveTimeFor(floorCycle)) {
+            robot.setIntakePower(RobotHardware.INTAKE_POWER);
+            follow(ROUTE_FLOOR_SWEEP);
+            follow(reversed(ROUTE_FLOOR_SWEEP));
+            robot.setIntakePower(0);
+            if (shootFloorPollen) {
+                shootAtUpwardCell();
+                goHome();
+            }
+        }
+
+        follow(endRoute());
+    }
+
+    private Step[] endRoute() {
+        return endInPark ? ROUTE_HOME_TO_PARK : ROUTE_HOME_TO_START;
+    }
+
+    private boolean haveTimeFor(double stageSeconds) {
+        return autoClock.seconds() + stageSeconds + seconds(endRoute()) < AUTO_SECONDS;
+    }
+
+    private static double seconds(Step[] route) {
+        double total = 0;
+        for (Step step : route) {
+            total += step.seconds + SETTLE_SECONDS;
+        }
+        return total;
+    }
+
+    private static Step[] reversed(Step[] route) {
+        Step[] back = new Step[route.length];
+        for (int i = 0; i < route.length; i++) {
+            Step step = route[route.length - 1 - i];
+            back[i] = new Step(step.move, -step.power, step.seconds);
+        }
+        return back;
+    }
+
+    private void goHome() {
+        if (!atHome) {
+            follow(reversed(ROUTE_HOME_TO_OTHER));
+            atHome = true;
+        }
+    }
+
+    /** Switches sides of the HIVE if the CELL on this side is down, then shoots. */
+    private void shootAtUpwardCell() {
+        if (useCamera && visionReady && !cellOnThisSideIsUp()) {
+            int trips = atHome ? 2 : 1; // from HOME we also have to drive back
+            if (!haveTimeFor(trips * seconds(ROUTE_HOME_TO_OTHER) + SHOOT_ESTIMATE)) {
+                robot.Shoot(false);
+                return;
+            }
+            follow(atHome ? ROUTE_HOME_TO_OTHER : reversed(ROUTE_HOME_TO_OTHER));
+            atHome = !atHome;
+        }
+        shoot();
+    }
+
+    /** Looks for our two CELLS. If neither is seen, assumes this side is up. */
+    private boolean cellOnThisSideIsUp() {
+        boolean onAudienceSide = atHome == startAudienceSide;
+        ElapsedTime timer = new ElapsedTime();
+        AprilTagClusterDetection near = null;
+        AprilTagClusterDetection far = null;
+        while (opModeIsActive() && timer.seconds() < LOOK_TIMEOUT && near == null) {
+            near = vision.getCell(redAlliance, onAudienceSide);
+            far = vision.getCell(redAlliance, !onAudienceSide);
+            sleep(20);
+        }
+        if (near != null && far != null) return near.ftcPose.z > far.ftcPose.z;
+        if (near != null) return near.ftcPose.z > CELL_UP_Z;
+        if (far != null) return far.ftcPose.z < CELL_UP_Z;
+        return true;
     }
 
     private void follow(Step[] route) {
@@ -181,15 +328,15 @@ public class BiobuzzAuto extends LinearOpMode {
         }
     }
 
-    private void shootPreloads() {
+    private void shoot() {
         robot.Shoot(true);
-        if (useCameraAim && visionReady) {
-            aimAtCell();
-        }
+        double aimTurn = useCamera && visionReady ? aimAtCell() : 0;
 
+        // Stop early enough to get back and finish.
+        double reserve = seconds(endRoute()) + (atHome ? 0 : seconds(ROUTE_HOME_TO_OTHER));
         for (int shot = 1; shot <= FEED_PULSES; shot++) {
             waitForLauncher();
-            if (!opModeIsActive() || autoClock.seconds() > STOP_SHOOTING_AT) {
+            if (!opModeIsActive() || autoClock.seconds() > AUTO_SECONDS - reserve) {
                 break;
             }
             if (INTAKE_WHILE_FEEDING) robot.setIntakePower(RobotHardware.INTAKE_POWER);
@@ -201,6 +348,15 @@ public class BiobuzzAuto extends LinearOpMode {
         }
 
         robot.Shoot(false);
+        undoTurn(aimTurn);
+    }
+
+    /** Turns back after aiming so the next timed route starts at the right heading. */
+    private void undoTurn(double turn) {
+        if (turn != 0) {
+            follow(new Step[] {new Step(Move.TURN, -Math.copySign(0.25, turn),
+                    Math.abs(turn) / 0.25)});
+        }
     }
 
     /** Waits for the flywheel to reach speed; gives up after a timeout so we never get stuck. */
@@ -214,13 +370,22 @@ public class BiobuzzAuto extends LinearOpMode {
         }
     }
 
-    /** Turns to face the upward CELL. Assumes the camera faces the same way as the launcher. */
-    private void aimAtCell() {
+    /**
+     * Turns to face the CELL on this side. Assumes the camera faces the same way as the
+     * launcher. Returns how far it turned (power x seconds).
+     */
+    private double aimAtCell() {
+        boolean onAudienceSide = atHome == startAudienceSide;
         ElapsedTime timer = new ElapsedTime();
+        ElapsedTime loop = new ElapsedTime();
+        double applied = 0;
+        double turned = 0;
         while (opModeIsActive() && timer.seconds() < AIM_TIMEOUT) {
-            AprilTagClusterDetection cell = vision.getUpwardCell(redAlliance);
+            turned += applied * loop.seconds();
+            loop.reset();
+            AprilTagClusterDetection cell = vision.getCell(redAlliance, onAudienceSide);
             if (cell == null) {
-                robot.pointTurn(0);
+                applied = 0;
             } else {
                 double bearing = cell.ftcPose.bearing; // positive = target is to the left
                 if (Math.abs(bearing) <= AIM_TOLERANCE) {
@@ -228,11 +393,14 @@ public class BiobuzzAuto extends LinearOpMode {
                 }
                 double power = Math.min(AIM_MAX_POWER,
                         Math.max(AIM_MIN_POWER, Math.abs(AIM_KP * bearing)));
-                robot.pointTurn(-Math.copySign(power, bearing));
+                applied = -Math.copySign(power, bearing);
             }
+            robot.pointTurn(applied);
             sleep(10);
         }
+        turned += applied * loop.seconds();
         robot.pointTurn(0);
+        return turned;
     }
 
     private void pause(double seconds) {
