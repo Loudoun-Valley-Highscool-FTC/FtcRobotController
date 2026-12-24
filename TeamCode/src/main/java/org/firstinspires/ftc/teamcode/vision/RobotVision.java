@@ -6,8 +6,10 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 import org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName;
 import org.firstinspires.ftc.teamcode.hardware.RobotHardware;
 import org.firstinspires.ftc.vision.VisionPortal;
+import org.firstinspires.ftc.vision.apriltag.AprilTagClusterDetection;
 import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
 import org.firstinspires.ftc.vision.apriltag.AprilTagProcessor;
+import org.firstinspires.ftc.vision.apriltag.AprilTagSingleDetection;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -68,16 +70,37 @@ public class RobotVision {
     }
 
     /**
-     * The detection for a specific tag id, or {@code null} if that tag is not
-     * currently in view.
+     * The detection for a specific single tag id, or {@code null} if that tag is not
+     * currently in view. BIOBUZZ HIVE tags are clusters: use {@link #getUpwardCell}.
      */
-    public AprilTagDetection getTag(int id) {
+    public AprilTagSingleDetection getTag(int id) {
         for (AprilTagDetection detection : getDetections()) {
-            if (detection.id == id) {
-                return detection;
+            if (detection instanceof AprilTagSingleDetection
+                    && ((AprilTagSingleDetection) detection).id == id) {
+                return (AprilTagSingleDetection) detection;
             }
         }
         return null;
+    }
+
+    /**
+     * The highest visible HIVE CELL of our alliance (the upward one when both are in
+     * view), or {@code null} if neither is visible.
+     */
+    public AprilTagClusterDetection getUpwardCell(boolean redAlliance) {
+        String colour = redAlliance ? "RED" : "BLUE";
+        AprilTagClusterDetection best = null;
+        for (AprilTagDetection detection : getDetections()) {
+            if (!(detection instanceof AprilTagClusterDetection) || detection.ftcPose == null) {
+                continue;
+            }
+            AprilTagClusterDetection cluster = (AprilTagClusterDetection) detection;
+            if (cluster.metadata.shortName.startsWith(colour)
+                    && (best == null || cluster.ftcPose.z > best.ftcPose.z)) {
+                best = cluster;
+            }
+        }
+        return best;
     }
 
     /** True once the camera is actively streaming frames. */

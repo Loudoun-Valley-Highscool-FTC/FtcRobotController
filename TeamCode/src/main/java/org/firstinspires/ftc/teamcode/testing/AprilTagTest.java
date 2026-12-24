@@ -4,7 +4,9 @@ import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
 import org.firstinspires.ftc.teamcode.vision.RobotVision;
+import org.firstinspires.ftc.vision.apriltag.AprilTagClusterDetection;
 import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
+import org.firstinspires.ftc.vision.apriltag.AprilTagSingleDetection;
 
 import java.util.List;
 
@@ -38,9 +40,16 @@ public class AprilTagTest extends LinearOpMode {
             telemetry.addLine();
 
             for (AprilTagDetection detection : detections) {
-                if (detection.metadata != null) {
-                    telemetry.addLine(String.format(
-                            "ID %d (%s)", detection.id, detection.metadata.name));
+                if (detection instanceof AprilTagClusterDetection) {
+                    AprilTagClusterDetection cluster = (AprilTagClusterDetection) detection;
+                    telemetry.addLine("Cluster " + cluster.metadata.shortName);
+                } else {
+                    AprilTagSingleDetection single = (AprilTagSingleDetection) detection;
+                    telemetry.addLine(String.format("ID %d center %.0f,%.0f px",
+                            single.id, single.center.x, single.center.y));
+                }
+                // ftcPose is null when the SDK does not know the tag's size.
+                if (detection.ftcPose != null) {
                     telemetry.addLine(String.format(
                             "  range %.1f in  bearing %.1f deg  yaw %.1f deg",
                             detection.ftcPose.range,
@@ -51,12 +60,6 @@ public class AprilTagTest extends LinearOpMode {
                             detection.ftcPose.x,
                             detection.ftcPose.y,
                             detection.ftcPose.z));
-                } else {
-                    telemetry.addLine(String.format(
-                            "ID %d (unknown tag) center %.0f,%.0f px",
-                            detection.id,
-                            detection.center.x,
-                            detection.center.y));
                 }
             }
 
