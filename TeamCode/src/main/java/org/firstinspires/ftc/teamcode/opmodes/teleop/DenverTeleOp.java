@@ -4,8 +4,10 @@ import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
 import org.firstinspires.ftc.teamcode.hardware.RobotHardware;
+import org.firstinspires.ftc.teamcode.hardware.ShotTable;
+import org.firstinspires.ftc.teamcode.opmodes.auto.BiobuzzAuto;
 import org.firstinspires.ftc.teamcode.vision.RobotVision;
-import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
+import org.firstinspires.ftc.vision.apriltag.AprilTagClusterDetection;
 
 /**
  * Denver / claw control scheme.
@@ -31,8 +33,9 @@ public class DenverTeleOp extends LinearOpMode {
     private static final double TURN_POWER = 1.0;
 
     // --- Auto-aim (Circle / B) ---
-    // AprilTag id to center on. Set to the goal tag for your alliance.
-    private static final int    GOAL_TAG_ID    = 20;
+    // Aims at our alliance's HIVE CELL that is up. D-pad left/right before START picks
+    // blue/red; the default is the alliance last used in autonomous.
+    private boolean redAlliance = BiobuzzAuto.lastAllianceRed;
     // Proportional gain: turn power per degree of bearing error.
     private static final double AIM_KP         = 0.025;
     // Minimum power to actually move the robot (overcomes static friction).
@@ -49,6 +52,7 @@ public class DenverTeleOp extends LinearOpMode {
     // Toggle states
     private boolean intakeOn = false;
     private boolean launcherOn = false;
+    private boolean wasReady = false;
     private boolean inverted = false;
 
     // Previous button states for rising-edge detection
@@ -76,6 +80,14 @@ public class DenverTeleOp extends LinearOpMode {
         telemetry.addData("Camera", visionReady ? "ready" : "NOT found (auto-aim off)");
         telemetry.update();
 
+        while (opModeInInit()) {
+            if (gamepad1.dpad_left) redAlliance = false;
+            if (gamepad1.dpad_right) redAlliance = true;
+            telemetry.addData("Alliance (dpad left blue, right red)", redAlliance ? "RED" : "BLUE");
+            telemetry.addData("Camera", visionReady ? "ready" : "NOT found (auto-aim off)");
+            telemetry.update();
+            sleep(20);
+        }
         waitForStart();
 
         while (opModeIsActive()) {
@@ -102,14 +114,15 @@ public class DenverTeleOp extends LinearOpMode {
             // Circle (B): auto-aim at the goal tag. Takes priority over manual
             // driving while held.
             boolean aiming = gamepad1.b && visionReady;
-            AprilTagDetection goal = null;
+            AprilTagClusterDetection goal = null;
             double aimBearing = 0.0;
             boolean aimLocked = false;
 
             if (aiming) {
-                goal = vision.getTag(GOAL_TAG_ID);
+                goal = upwardCell();
                 if (goal != null) {
                     aimBearing = goal.ftcPose.bearing;
+                    robot.setLauncherTargetVelocity(ShotTable.velocityFor(goal.ftcPose.range));
                     if (Math.abs(aimBearing) <= AIM_TOLERANCE) {
                         // Centered: hold still.
                         aimLocked = true;
@@ -153,6 +166,12 @@ public class DenverTeleOp extends LinearOpMode {
             prevFireButton = fireButton;
             robot.Shoot(launcherOn);
 
+            boolean ready = launcherOn && robot.launcherAtSpeed();
+            if (ready && !wasReady) {
+                gamepad1.rumbleBlips(2); // launcher is at speed
+            }
+            wasReady = ready;
+
             // Square: Feeder - run the guider while held
             boolean feeding = gamepad1.x;
             robot.feed(feeding);
@@ -185,7 +204,7 @@ public class DenverTeleOp extends LinearOpMode {
                             aimLocked ? "LOCKED" : String.format("turning %.1f deg", aimBearing));
                 } else {
                     telemetry.addData("Auto-aim (Circle)",
-                            "searching for tag " + GOAL_TAG_ID);
+                            "searching for our HIVE CELL");
                 }
             } else {
                 telemetry.addData("Auto-aim (Circle)",
@@ -198,6 +217,15 @@ public class DenverTeleOp extends LinearOpMode {
         if (visionReady) {
             vision.close();
         }
+    }
+
+    /** The higher of our two CELLS that the camera can see, or null. */
+    private AprilTagClusterDetection upwardCell() {
+        AprilTagClusterDetection audience = vision.getCell(redAlliance, true);
+        AprilTagClusterDetection scoring = vision.getCell(redAlliance, false);
+        if (audience == null) return scoring;
+        if (scoring == null) return audience;
+        return audience.ftcPose.z > scoring.ftcPose.z ? audience : scoring;
     }
 
     private static double shape(double value) {

@@ -17,6 +17,7 @@ public class BasicTeleOp extends LinearOpMode {
     // Toggle states
     private boolean intakeOn = false;
     private boolean launcherOn = false;
+    private boolean wasReady = false;
     private boolean servosOpen = false;
 
     // Previous button states for rising-edge detection
@@ -54,6 +55,12 @@ public class BasicTeleOp extends LinearOpMode {
             }
             prevLauncherButton = launcherButton;
             robot.Shoot(launcherOn);
+
+            boolean ready = launcherOn && robot.launcherAtSpeed();
+            if (ready && !wasReady) {
+                gamepad1.rumbleBlips(2); // launcher is at speed
+            }
+            wasReady = ready;
 
             boolean servoButton = gamepad1.left_bumper;
             if (servoButton && !prevServoButton) {

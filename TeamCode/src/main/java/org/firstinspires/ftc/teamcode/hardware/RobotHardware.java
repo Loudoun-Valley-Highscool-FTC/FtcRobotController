@@ -224,8 +224,13 @@ public class RobotHardware {
     }
 
     public void changeLauncherVelocity(double delta) {
+        setLauncherTargetVelocity(launcherVelocity + delta);
+    }
+
+    /** Sets the speed that Shoot(true) spins up to. */
+    public void setLauncherTargetVelocity(double ticksPerSecond) {
         launcherVelocity = Math.max(LAUNCHER_VELOCITY_MIN,
-                Math.min(LAUNCHER_VELOCITY_MAX, launcherVelocity + delta));
+                Math.min(LAUNCHER_VELOCITY_MAX, ticksPerSecond));
     }
 
     public double getLauncherSetVelocity() {

@@ -5,6 +5,7 @@ import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.hardware.RobotHardware;
+import org.firstinspires.ftc.teamcode.hardware.ShotTable;
 import org.firstinspires.ftc.teamcode.vision.RobotVision;
 import org.firstinspires.ftc.vision.apriltag.AprilTagClusterDetection;
 
@@ -28,10 +29,11 @@ import org.firstinspires.ftc.vision.apriltag.AprilTagClusterDetection;
  *   D-pad up/down    : start delay              A : which side of the HIVE we start on
  *   Left bumper      : end at START or PARK     Y : camera on/off
  *   Right bumper     : shoot the floor POLLEN or keep it
+ *   Left trigger     : gyro on/off              Right trigger : drive encoders on/off
  *
- * TUNE BEFORE USING IN A MATCH: the drive is timed (no encoders), so every time in the
- * ROUTE tables is a starting guess, and errors add up over a long run. Tune one stage at
- * a time, in order. A stage is skipped if there is not enough time left to finish it.
+ * TUNE BEFORE USING IN A MATCH: run "Drive Calibration" first (see AutoDrive), then check
+ * the inches and degrees in the ROUTE tables one stage at a time, in order. Turn the gyro
+ * and encoders on only after that op mode shows they read correctly. A stage is skipped if there is not enough time left to finish it.
  */
 @Autonomous(name = "BIOBUZZ Auto", group = "Autonomous", preselectTeleOp = "Basic TeleOp")
 public class BiobuzzAuto extends LinearOpMode {
@@ -40,69 +42,49 @@ public class BiobuzzAuto extends LinearOpMode {
 
     private enum Move { DRIVE, TURN }
 
-    /** One timed movement. DRIVE: + is forward. TURN: + is right. */
+    /** One movement. DRIVE: inches, + is forward. TURN: degrees, + is right. */
     private static class Step {
         final Move move;
+        final double amount;
         final double power;
-        final double seconds;
 
-        Step(Move move, double power, double seconds) {
+        Step(Move move, double amount, double power) {
             this.move = move;
+            this.amount = amount;
             this.power = power;
-            this.seconds = seconds;
         }
     }
 
-    // ---------------- ROUTES: tune these on the field ----------------
-    private static final Step[] ROUTE_LEAVE = {
-            new Step(Move.DRIVE, 0.4, 0.6),
-    };
-    private static final Step[] ROUTE_START_TO_PARK = {
-            new Step(Move.DRIVE, 0.4, 0.6),
-            new Step(Move.TURN, -0.4, 0.5),
-            new Step(Move.DRIVE, 0.4, 1.5),
-    };
+    private static Step drive(double inches) {
+        return new Step(Move.DRIVE, inches, AutoDrive.CALIBRATION_POWER);
+    }
+
+    private static Step slowDrive(double inches) {
+        return new Step(Move.DRIVE, inches, 0.25);
+    }
+
+    private static Step turn(double degrees) {
+        return new Step(Move.TURN, degrees, AutoDrive.CALIBRATION_POWER);
+    }
+
+    // ---------------- ROUTES: check these on the field ----------------
+    private static final Step[] ROUTE_LEAVE = { drive(14) };
+    private static final Step[] ROUTE_START_TO_PARK = { drive(14), turn(-90), drive(36) };
+
     // HOME is under the HIVE on the side we start on, facing the CELL.
     // Routes are also driven backwards to return, so only one direction needs tuning.
-    private static final Step[] ROUTE_START_TO_HOME = {
-            new Step(Move.DRIVE, 0.4, 1.0),
-            new Step(Move.TURN, 0.4, 0.4),
-    };
+    private static final Step[] ROUTE_START_TO_HOME = { drive(24), turn(90) };
     // Around to the other side of the HIVE, ending facing the other CELL.
     private static final Step[] ROUTE_HOME_TO_OTHER = {
-            new Step(Move.TURN, -0.4, 0.45),
-            new Step(Move.DRIVE, 0.4, 0.8),
-            new Step(Move.TURN, 0.4, 0.45),
-            new Step(Move.DRIVE, 0.4, 1.2),
-            new Step(Move.TURN, 0.4, 0.45),
-            new Step(Move.DRIVE, 0.4, 0.8),
-            new Step(Move.TURN, 0.4, 0.45),
+            turn(-90), drive(24), turn(90), drive(36), turn(90), drive(24), turn(90),
     };
     // Ends just short of the FLOWER, intake facing it.
-    private static final Step[] ROUTE_HOME_TO_FLOWER = {
-            new Step(Move.TURN, -0.4, 0.5),
-            new Step(Move.DRIVE, 0.4, 0.8),
-    };
-    private static final Step[] ROUTE_COLLECT_FLOWER = {
-            new Step(Move.DRIVE, 0.25, 0.5),
-    };
-    private static final Step[] ROUTE_FLOWER_TO_OTHER = {
-            new Step(Move.DRIVE, -0.4, 0.4),
-            new Step(Move.TURN, 0.4, 0.8),
-            new Step(Move.DRIVE, 0.4, 1.2),
-    };
-    private static final Step[] ROUTE_FLOOR_SWEEP = {
-            new Step(Move.TURN, 0.4, 0.5),
-            new Step(Move.DRIVE, 0.3, 1.0),
-    };
-    private static final Step[] ROUTE_HOME_TO_START = {
-            new Step(Move.TURN, -0.4, 0.4),
-            new Step(Move.DRIVE, -0.4, 1.0),
-    };
-    private static final Step[] ROUTE_HOME_TO_PARK = {
-            new Step(Move.TURN, -0.4, 0.8),
-            new Step(Move.DRIVE, 0.4, 1.5),
-    };
+    private static final Step[] ROUTE_HOME_TO_FLOWER = { turn(-90), drive(20) };
+    private static final Step[] ROUTE_COLLECT_FLOWER = { slowDrive(8) };
+    private static final Step[] ROUTE_FLOWER_TO_OTHER = { drive(-10), turn(180), drive(30) };
+    private static final Step[] ROUTE_FLOOR_SWEEP = { turn(90), slowDrive(20) };
+    private static final Step[] ROUTE_HOME_TO_START = { turn(-90), drive(-24) };
+    private static final Step[] ROUTE_HOME_TO_PARK = { turn(-180), drive(36) };
 
     // A CELL tag higher than this (camera Z, inches) counts as "up". Measure it with the
     // AprilTag Test op mode from the HOME spot, once with the CELL up and once down.
@@ -110,6 +92,7 @@ public class BiobuzzAuto extends LinearOpMode {
     private static final double LOOK_TIMEOUT = 1.0;
     private static final double SHOOT_ESTIMATE = 4.0;   // seconds for one round of shots
     private static final double AUTO_SECONDS = 30.0;
+    private static final double SETTLE_SECONDS = 0.15;
 
     // ---------------- Shooting ----------------
     private static final int    FEED_PULSES       = 4;     // one per preloaded POLLEN
@@ -125,10 +108,12 @@ public class BiobuzzAuto extends LinearOpMode {
     private static final double AIM_TOLERANCE = 1.5;       // degrees
     private static final double AIM_TIMEOUT   = 2.0;
 
-    private static final double SETTLE_SECONDS = 0.15;
+    /** Remembered so TeleOp can aim at the right alliance without asking again. */
+    public static boolean lastAllianceRed = true;
 
     private final RobotHardware robot = new RobotHardware(this);
     private final RobotVision vision = new RobotVision(this);
+    private final AutoDrive autoDrive = new AutoDrive(this, robot);
     private final ElapsedTime autoClock = new ElapsedTime();
 
     private Routine routine = Routine.LEAVE_ONLY; // safest choice if nothing is selected
@@ -145,6 +130,7 @@ public class BiobuzzAuto extends LinearOpMode {
     public void runOpMode() {
         robot.init();
         robot.closeServos();
+        autoDrive.init();
 
         try {
             vision.init();
@@ -158,6 +144,8 @@ public class BiobuzzAuto extends LinearOpMode {
         }
         waitForStart();
         autoClock.reset();
+        autoDrive.resetHeading();
+        lastAllianceRed = redAlliance;
 
         if (opModeIsActive()) {
             pause(startDelay);
@@ -187,6 +175,9 @@ public class BiobuzzAuto extends LinearOpMode {
         if (gamepad1.leftBumperWasPressed()) endInPark = !endInPark;
         if (gamepad1.rightBumperWasPressed()) shootFloorPollen = !shootFloorPollen;
 
+        if (gamepad1.leftTriggerWasPressed()) autoDrive.useGyro = !autoDrive.useGyro;
+        if (gamepad1.rightTriggerWasPressed()) autoDrive.useEncoders = !autoDrive.useEncoders;
+
         telemetry.addData("Plan (dpad left/right)", routine);
         telemetry.addData("Alliance (X blue, B red)", redAlliance ? "RED" : "BLUE");
         telemetry.addData("Start delay (dpad up/down)", "%d s", startDelay);
@@ -194,6 +185,9 @@ public class BiobuzzAuto extends LinearOpMode {
         telemetry.addData("Start side (A)", startAudienceSide ? "AUDIENCE" : "SCORING TABLE");
         telemetry.addData("End at (left bumper)", endInPark ? "PARK" : "START");
         telemetry.addData("Floor POLLEN (right bumper)", shootFloorPollen ? "shoot" : "keep");
+        telemetry.addData("Gyro (left trigger)",
+                !autoDrive.hasGyro() ? "not found" : autoDrive.useGyro ? "ON" : "off");
+        telemetry.addData("Encoders (right trigger)", autoDrive.useEncoders ? "ON" : "off");
         telemetry.update();
         sleep(20);
     }
@@ -229,15 +223,15 @@ public class BiobuzzAuto extends LinearOpMode {
             goHome();
         }
 
-        // Step 4: floor POLLEN.
-        double floorCycle = 2 * seconds(ROUTE_FLOOR_SWEEP)
-                + (shootFloorPollen ? SHOOT_ESTIMATE : 0);
-        if (selected == Routine.FULL_PLAN && haveTimeFor(floorCycle)) {
+        // Step 4: floor POLLEN. If there is no time to shoot it, still collect it.
+        double sweep = 2 * seconds(ROUTE_FLOOR_SWEEP);
+        if (selected == Routine.FULL_PLAN && haveTimeFor(sweep)) {
+            boolean shootIt = shootFloorPollen && haveTimeFor(sweep + SHOOT_ESTIMATE);
             robot.setIntakePower(RobotHardware.INTAKE_POWER);
             follow(ROUTE_FLOOR_SWEEP);
             follow(reversed(ROUTE_FLOOR_SWEEP));
             robot.setIntakePower(0);
-            if (shootFloorPollen) {
+            if (shootIt) {
                 shootAtUpwardCell();
                 goHome();
             }
@@ -257,7 +251,9 @@ public class BiobuzzAuto extends LinearOpMode {
     private static double seconds(Step[] route) {
         double total = 0;
         for (Step step : route) {
-            total += step.seconds + SETTLE_SECONDS;
+            total += SETTLE_SECONDS + (step.move == Move.DRIVE
+                    ? AutoDrive.driveSeconds(step.amount, step.power)
+                    : AutoDrive.turnSeconds(step.amount, step.power));
         }
         return total;
     }
@@ -266,7 +262,7 @@ public class BiobuzzAuto extends LinearOpMode {
         Step[] back = new Step[route.length];
         for (int i = 0; i < route.length; i++) {
             Step step = route[route.length - 1 - i];
-            back[i] = new Step(step.move, -step.power, step.seconds);
+            back[i] = new Step(step.move, -step.amount, step.power);
         }
         return back;
     }
@@ -311,26 +307,21 @@ public class BiobuzzAuto extends LinearOpMode {
 
     private void follow(Step[] route) {
         for (Step step : route) {
-            ElapsedTime timer = new ElapsedTime();
-            // arcadeDrive ramps the power up, so it must be called over and over.
-            while (opModeIsActive() && timer.seconds() < step.seconds) {
-                if (step.move == Move.DRIVE) {
-                    robot.arcadeDrive(step.power, 0);
-                } else {
-                    robot.pointTurn(step.power);
-                }
-                telemetry.addData("Moving", "%s %.2f", step.move, step.power);
-                telemetry.update();
-                sleep(10);
+            if (!opModeIsActive()) return;
+            telemetry.addData("Moving", "%s %.0f", step.move, step.amount);
+            telemetry.update();
+            if (step.move == Move.DRIVE) {
+                autoDrive.drive(step.amount, step.power);
+            } else {
+                autoDrive.turn(step.amount, step.power);
             }
-            robot.pointTurn(0); // stop both wheels and reset the ramp
-            pause(SETTLE_SECONDS);
         }
     }
 
     private void shoot() {
         robot.Shoot(true);
         double aimTurn = useCamera && visionReady ? aimAtCell() : 0;
+        robot.Shoot(true); // apply the speed chosen from the distance
 
         // Stop early enough to get back and finish.
         double reserve = seconds(endRoute()) + (atHome ? 0 : seconds(ROUTE_HOME_TO_OTHER));
@@ -351,11 +342,18 @@ public class BiobuzzAuto extends LinearOpMode {
         undoTurn(aimTurn);
     }
 
-    /** Turns back after aiming so the next timed route starts at the right heading. */
+    /** Turns back after aiming so the next route starts at the right heading. */
     private void undoTurn(double turn) {
-        if (turn != 0) {
-            follow(new Step[] {new Step(Move.TURN, -Math.copySign(0.25, turn),
-                    Math.abs(turn) / 0.25)});
+        if (autoDrive.useGyro && autoDrive.hasGyro()) {
+            autoDrive.correctHeading();
+        } else if (turn != 0) {
+            double seconds = Math.abs(turn) / AIM_MIN_POWER;
+            ElapsedTime timer = new ElapsedTime();
+            while (opModeIsActive() && timer.seconds() < seconds) {
+                robot.pointTurn(-Math.copySign(AIM_MIN_POWER, turn));
+                sleep(10);
+            }
+            robot.pointTurn(0);
         }
     }
 
@@ -387,8 +385,10 @@ public class BiobuzzAuto extends LinearOpMode {
             if (cell == null) {
                 applied = 0;
             } else {
+                robot.setLauncherTargetVelocity(ShotTable.velocityFor(cell.ftcPose.range));
                 double bearing = cell.ftcPose.bearing; // positive = target is to the left
                 if (Math.abs(bearing) <= AIM_TOLERANCE) {
+                    robot.Shoot(true); // apply the speed for this distance
                     break;
                 }
                 double power = Math.min(AIM_MAX_POWER,
