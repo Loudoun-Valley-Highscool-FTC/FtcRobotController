@@ -26,6 +26,12 @@ public class RobotHardware {
     public static final double LAUNCHER_VELOCITY_MIN  = 0;
     public static final double LAUNCHER_VELOCITY_MAX  = 2800;  // GoBILDA 5202/3/4 free speed (28 CPR @ 6000 RPM)
     public static final double LAUNCHER_AT_SPEED_TOL  = 50;    // "at speed" window
+    // Set from the "Launcher PIDF Tuner" op mode, then turn USE_CUSTOM_PIDF on.
+    public static final boolean USE_CUSTOM_PIDF = false;
+    public static final double LAUNCHER_P = 10;
+    public static final double LAUNCHER_I = 3;
+    public static final double LAUNCHER_D = 0;
+    public static final double LAUNCHER_F = 0;
     public static final double SERVO_OPEN      = 1.0;
     public static final double SERVO_CLOSED    = 0.0;
     // Guider is a continuous-rotation servo: these are powers, not positions (REST = stop).
@@ -34,7 +40,7 @@ public class RobotHardware {
 
     private static final double ACCEL_RATE = 2.5;
     private static final double DECEL_RATE = 5.0;
-    private static final double REVERSAL_DELAY = 0.15;
+    private static final double REVERSAL_DELAY = 0.08; // was 0.15; raise it if reversing jerks
 
     private DcMotor backLeft;
     private DcMotor backRight;
@@ -76,6 +82,9 @@ public class RobotHardware {
 
         // Velocity control needs the encoder wired to the launcher's port.
         launcher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        if (USE_CUSTOM_PIDF) {
+            launcher.setVelocityPIDFCoefficients(LAUNCHER_P, LAUNCHER_I, LAUNCHER_D, LAUNCHER_F);
+        }
 
         backLeft.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         backRight.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);

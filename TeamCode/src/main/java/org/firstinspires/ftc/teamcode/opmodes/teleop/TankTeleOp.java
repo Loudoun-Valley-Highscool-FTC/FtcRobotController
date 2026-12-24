@@ -13,10 +13,10 @@ public class TankTeleOp extends LinearOpMode {
     private static final double KICK = 0.12;
 
     private final RobotHardware robot = new RobotHardware(this);
+    private final TeleOpAssist assist = new TeleOpAssist(this, robot);
 
     private boolean intakeOn = false;
     private boolean launcherOn = false;
-    private boolean wasReady = false;
     private boolean servosOpen = false;
 
     private boolean prevIntakeButton = false;
@@ -34,6 +34,7 @@ public class TankTeleOp extends LinearOpMode {
         telemetry.update();
 
         waitForStart();
+        assist.start();
 
         while (opModeIsActive()) {
             double left  = shape(-gamepad1.left_stick_y);
@@ -57,12 +58,6 @@ public class TankTeleOp extends LinearOpMode {
             prevLauncherButton = launcherButton;
             robot.Shoot(launcherOn);
 
-            boolean ready = launcherOn && robot.launcherAtSpeed();
-            if (ready && !wasReady) {
-                gamepad1.rumbleBlips(2); // launcher is at speed
-            }
-            wasReady = ready;
-
             boolean servoButton = gamepad1.left_bumper;
             if (servoButton && !prevServoButton) {
                 servosOpen = !servosOpen;
@@ -83,7 +78,7 @@ public class TankTeleOp extends LinearOpMode {
             }
             prevDpadDown = gamepad1.dpad_down;
 
-            boolean feeding = gamepad1.right_trigger > TRIGGER_THRESHOLD;
+            boolean feeding = assist.update(launcherOn, gamepad1.right_trigger > TRIGGER_THRESHOLD);
             robot.feed(feeding);
 
             telemetry.addData("Left", "%.2f", left);

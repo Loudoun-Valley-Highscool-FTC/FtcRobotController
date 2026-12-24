@@ -13,11 +13,11 @@ public class BasicTeleOp extends LinearOpMode {
     private static final double TURN_SCALE = 0.65;
 
     private final RobotHardware robot = new RobotHardware(this);
+    private final TeleOpAssist assist = new TeleOpAssist(this, robot);
 
     // Toggle states
     private boolean intakeOn = false;
     private boolean launcherOn = false;
-    private boolean wasReady = false;
     private boolean servosOpen = false;
 
     // Previous button states for rising-edge detection
@@ -36,6 +36,7 @@ public class BasicTeleOp extends LinearOpMode {
         telemetry.update();
 
         waitForStart();
+        assist.start();
 
         while (opModeIsActive()) {
             double drive = shape(-gamepad1.left_stick_y);
@@ -55,12 +56,6 @@ public class BasicTeleOp extends LinearOpMode {
             }
             prevLauncherButton = launcherButton;
             robot.Shoot(launcherOn);
-
-            boolean ready = launcherOn && robot.launcherAtSpeed();
-            if (ready && !wasReady) {
-                gamepad1.rumbleBlips(2); // launcher is at speed
-            }
-            wasReady = ready;
 
             boolean servoButton = gamepad1.left_bumper;
             if (servoButton && !prevServoButton) {
@@ -82,7 +77,7 @@ public class BasicTeleOp extends LinearOpMode {
             }
             prevDpadDown = gamepad1.dpad_down;
 
-            boolean feeding = gamepad1.right_trigger > TRIGGER_THRESHOLD;
+            boolean feeding = assist.update(launcherOn, gamepad1.right_trigger > TRIGGER_THRESHOLD);
             robot.feed(feeding);
 
             // Telemetry

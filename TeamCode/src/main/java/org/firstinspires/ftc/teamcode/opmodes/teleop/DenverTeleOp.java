@@ -18,7 +18,8 @@ import org.firstinspires.ftc.vision.apriltag.AprilTagClusterDetection;
  * R2 (RT)      : Fire   - toggles launcher flywheel on/off
  * L2 (LT)      : Intake - toggles intake on/off
  * Square (X)   : Feeder - run guider while held
- * Triangle (Y) : EMPTY
+ * Triangle (Y) : Slow mode on/off, for lining up
+ * D-pad right  : hold to feed even if the launcher is not at speed
  * Cross (A)    : Invert drive - toggles forward/back direction
  * Circle (B)   : Auto-aim - while held, pivot to center on the goal AprilTag
  *
@@ -30,7 +31,8 @@ public class DenverTeleOp extends LinearOpMode {
 
     private static final double TRIGGER_THRESHOLD = 0.5;
     private static final double STICK_DEADBAND = 0.05;
-    private static final double TURN_POWER = 1.0;
+    private static final double TURN_POWER = 0.6;
+    private static final double SLOW_SCALE = 0.5;
 
     // --- Auto-aim (Circle / B) ---
     // Aims at our alliance's HIVE CELL that is up. D-pad left/right before START picks
@@ -46,14 +48,15 @@ public class DenverTeleOp extends LinearOpMode {
     private static final double AIM_TOLERANCE  = 1.5;
 
     private final RobotHardware robot = new RobotHardware(this);
+    private final TeleOpAssist assist = new TeleOpAssist(this, robot);
     private final RobotVision vision = new RobotVision(this);
     private boolean visionReady = false;
 
     // Toggle states
     private boolean intakeOn = false;
     private boolean launcherOn = false;
-    private boolean wasReady = false;
     private boolean inverted = false;
+    private boolean slowMode = false;
 
     // Previous button states for rising-edge detection
     private boolean prevFireButton = false;
@@ -89,6 +92,7 @@ public class DenverTeleOp extends LinearOpMode {
             sleep(20);
         }
         waitForStart();
+        assist.start();
 
         while (opModeIsActive()) {
             // Cross (X): toggle inverted forward/back
@@ -109,6 +113,15 @@ public class DenverTeleOp extends LinearOpMode {
             }
             if (gamepad1.left_bumper) {
                 turn -= TURN_POWER;   // L1: turn left
+            }
+
+            // Triangle: slow mode
+            if (gamepad1.yWasPressed()) {
+                slowMode = !slowMode;
+            }
+            if (slowMode) {
+                drive *= SLOW_SCALE;
+                turn *= SLOW_SCALE;
             }
 
             // Circle (B): auto-aim at the goal tag. Takes priority over manual
@@ -166,14 +179,8 @@ public class DenverTeleOp extends LinearOpMode {
             prevFireButton = fireButton;
             robot.Shoot(launcherOn);
 
-            boolean ready = launcherOn && robot.launcherAtSpeed();
-            if (ready && !wasReady) {
-                gamepad1.rumbleBlips(2); // launcher is at speed
-            }
-            wasReady = ready;
-
             // Square: Feeder - run the guider while held
-            boolean feeding = gamepad1.x;
+            boolean feeding = assist.update(launcherOn, gamepad1.x);
             robot.feed(feeding);
 
             // Dpad: trim launcher target velocity
@@ -189,6 +196,7 @@ public class DenverTeleOp extends LinearOpMode {
             // Telemetry
             telemetry.addData("Drive", "%.2f", drive);
             telemetry.addData("Turn", "%.2f", turn);
+            telemetry.addData("Slow mode (Triangle)", slowMode ? "ON" : "off");
             telemetry.addData("Inverted (X)", inverted ? "YES" : "no");
             telemetry.addData("Intake (L2)", intakeOn ? "ON" : "off");
             telemetry.addData("Launcher (R2)", launcherOn ? "REVVING" : "off");
