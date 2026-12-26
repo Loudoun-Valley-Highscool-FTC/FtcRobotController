@@ -12,13 +12,9 @@ So: **shoot accurately, then shoot faster.** Check the current Competition Manua
 Updates before relying on any rule here.
 
 ## Schedule to Union Bridge Qualifier 2 (January 10)
-| Dates | Goal |
-|---|---|
-| Dec 27 to 30 | Apply the code. Camera calibration (phase 1) and drive calibration (phase 2) |
-| Dec 31 to Jan 3 | Launcher: 4 of 4 shots. Then `FIRST_SHOT` 9 runs of 10 |
-| Jan 4 to 7 | Practice matches with every driver. Pre-match checklist |
-| Jan 8 | Stop changing code. Only fix real failures |
-| Jan 10 | Compete |
+No robot testing over winter break. Once back, work through
+[TESTING_CHECKLIST.md](TESTING_CHECKLIST.md) in order. If time is short, do sections 1 to 6,
+then `LEAVE_ONLY`, `LEAVE_AND_PARK` and `FIRST_SHOT`. Stop changing code on January 8.
 
 Phases 5 to 8 wait until after the qualifier unless everything above is done early.
 
