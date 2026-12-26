@@ -98,6 +98,11 @@ public class RobotVision {
         return null;
     }
 
+    /** Camera frames per second; 0 means no pictures are arriving. */
+    public float getFps() {
+        return visionPortal == null ? 0 : visionPortal.getFps();
+    }
+
     /** True once the camera is actively streaming frames. */
     public boolean isStreaming() {
         return visionPortal != null

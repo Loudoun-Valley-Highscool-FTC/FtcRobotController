@@ -135,7 +135,10 @@ public class DenverTeleOp extends LinearOpMode {
                 goal = upwardCell();
                 if (goal != null) {
                     aimBearing = goal.ftcPose.bearing;
-                    robot.setLauncherTargetVelocity(ShotTable.velocityFor(goal.ftcPose.range));
+                    if (ShotTable.ENABLED) {
+                        robot.setLauncherTargetVelocity(
+                                ShotTable.velocityFor(goal.ftcPose.range));
+                    }
                     if (Math.abs(aimBearing) <= AIM_TOLERANCE) {
                         // Centered: hold still.
                         aimLocked = true;

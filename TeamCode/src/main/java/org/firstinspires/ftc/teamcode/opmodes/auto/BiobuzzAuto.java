@@ -6,6 +6,8 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.hardware.RobotHardware;
 import org.firstinspires.ftc.teamcode.hardware.ShotTable;
+import org.firstinspires.ftc.teamcode.vision.HiveMath;
+import org.firstinspires.ftc.teamcode.vision.HiveReader;
 import org.firstinspires.ftc.teamcode.vision.RobotVision;
 import org.firstinspires.ftc.vision.apriltag.AprilTagClusterDetection;
 
@@ -35,7 +37,7 @@ import org.firstinspires.ftc.vision.apriltag.AprilTagClusterDetection;
  * the inches and degrees in the ROUTE tables one stage at a time, in order. Turn the gyro
  * and encoders on only after that op mode shows they read correctly. A stage is skipped if there is not enough time left to finish it.
  */
-@Autonomous(name = "BIOBUZZ Auto", group = "Autonomous", preselectTeleOp = "Basic TeleOp")
+@Autonomous(name = "BIOBUZZ Auto", group = "Autonomous")
 public class BiobuzzAuto extends LinearOpMode {
 
     private enum Routine { LEAVE_ONLY, LEAVE_AND_PARK, FIRST_SHOT, FLOWER_CYCLE, FULL_PLAN }
@@ -86,10 +88,7 @@ public class BiobuzzAuto extends LinearOpMode {
     private static final Step[] ROUTE_HOME_TO_START = { turn(-90), drive(-24) };
     private static final Step[] ROUTE_HOME_TO_PARK = { turn(-180), drive(36) };
 
-    // A CELL tag higher than this (camera Z, inches) counts as "up". Measure it with the
-    // AprilTag Test op mode from the HOME spot, once with the CELL up and once down.
-    private static final double CELL_UP_Z = 20.0;
-    private static final double LOOK_TIMEOUT = 1.0;
+    private static final double LOOK_TIMEOUT = 1.5;
     private static final double SHOOT_ESTIMATE = 4.0;   // seconds for one round of shots
     private static final double AUTO_SECONDS = 30.0;
     private static final double SETTLE_SECONDS = 0.15;
@@ -113,6 +112,7 @@ public class BiobuzzAuto extends LinearOpMode {
 
     private final RobotHardware robot = new RobotHardware(this);
     private final RobotVision vision = new RobotVision(this);
+    private final HiveReader hive = new HiveReader(this, vision);
     private final AutoDrive autoDrive = new AutoDrive(this, robot);
     private final ElapsedTime autoClock = new ElapsedTime();
 
@@ -182,6 +182,11 @@ public class BiobuzzAuto extends LinearOpMode {
         telemetry.addData("Alliance (X blue, B red)", redAlliance ? "RED" : "BLUE");
         telemetry.addData("Start delay (dpad up/down)", "%d s", startDelay);
         telemetry.addData("Camera (Y)", !visionReady ? "no camera" : useCamera ? "ON" : "off");
+        if (visionReady) {
+            // Live check before the match: is the camera working, and what does it see?
+            telemetry.addData("Camera check", "%.0f fps, %d seen, %s", vision.getFps(),
+                    vision.getDetections().size(), hive.look(redAlliance, startAudienceSide));
+        }
         telemetry.addData("Start side (A)", startAudienceSide ? "AUDIENCE" : "SCORING TABLE");
         telemetry.addData("End at (left bumper)", endInPark ? "PARK" : "START");
         telemetry.addData("Floor POLLEN (right bumper)", shootFloorPollen ? "shoot" : "keep");
@@ -288,21 +293,13 @@ public class BiobuzzAuto extends LinearOpMode {
         shoot();
     }
 
-    /** Looks for our two CELLS. If neither is seen, assumes this side is up. */
+    /** If the camera cannot tell, assumes this side is up and shoots from here. */
     private boolean cellOnThisSideIsUp() {
         boolean onAudienceSide = atHome == startAudienceSide;
-        ElapsedTime timer = new ElapsedTime();
-        AprilTagClusterDetection near = null;
-        AprilTagClusterDetection far = null;
-        while (opModeIsActive() && timer.seconds() < LOOK_TIMEOUT && near == null) {
-            near = vision.getCell(redAlliance, onAudienceSide);
-            far = vision.getCell(redAlliance, !onAudienceSide);
-            sleep(20);
-        }
-        if (near != null && far != null) return near.ftcPose.z > far.ftcPose.z;
-        if (near != null) return near.ftcPose.z > CELL_UP_Z;
-        if (far != null) return far.ftcPose.z < CELL_UP_Z;
-        return true;
+        HiveMath.Tilt tilt = hive.read(redAlliance, onAudienceSide, LOOK_TIMEOUT);
+        telemetry.addData("HIVE", tilt);
+        telemetry.update();
+        return tilt != HiveMath.Tilt.NEAR_CELL_DOWN;
     }
 
     private void follow(Step[] route) {
@@ -385,7 +382,9 @@ public class BiobuzzAuto extends LinearOpMode {
             if (cell == null) {
                 applied = 0;
             } else {
-                robot.setLauncherTargetVelocity(ShotTable.velocityFor(cell.ftcPose.range));
+                if (ShotTable.ENABLED) {
+                    robot.setLauncherTargetVelocity(ShotTable.velocityFor(cell.ftcPose.range));
+                }
                 double bearing = cell.ftcPose.bearing; // positive = target is to the left
                 if (Math.abs(bearing) <= AIM_TOLERANCE) {
                     robot.Shoot(true); // apply the speed for this distance

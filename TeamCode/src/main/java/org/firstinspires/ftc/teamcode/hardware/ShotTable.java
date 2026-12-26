@@ -3,6 +3,9 @@ package org.firstinspires.ftc.teamcode.hardware;
 /** Launcher speed for a given camera distance to the HIVE CELL. */
 public final class ShotTable {
 
+    /** Turn on after filling in the table. Off keeps the driver's D-pad speed trim. */
+    public static final boolean ENABLED = false;
+
     // { camera range in inches, launcher ticks per second }, nearest first.
     // TUNE: at each distance, find the speed that scores and write it here. While every
     // speed is the same, distance changes nothing.
