@@ -11,6 +11,17 @@ TeleOp. Parking is about equal for both, and flowers averaged almost nothing.
 So: **shoot accurately, then shoot faster.** Check the current Competition Manual and Team
 Updates before relying on any rule here.
 
+## Schedule to Union Bridge Qualifier 2 (January 10)
+| Dates | Goal |
+|---|---|
+| Dec 27 to 30 | Apply the code. Camera calibration (phase 1) and drive calibration (phase 2) |
+| Dec 31 to Jan 3 | Launcher: 4 of 4 shots. Then `FIRST_SHOT` 9 runs of 10 |
+| Jan 4 to 7 | Practice matches with every driver. Pre-match checklist |
+| Jan 8 | Stop changing code. Only fix real failures |
+| Jan 10 | Compete |
+
+Phases 5 to 8 wait until after the qualifier unless everything above is done early.
+
 ## Phases
 Do them in order. Move on only when the "ready when" line is true.
 
@@ -27,14 +38,26 @@ Do them in order. Move on only when the "ready when" line is true.
 | 9 | Endgame | PARK every match; FLOWER/GARDEN only if practice shows time | Partly built (rumbles) | Park 10/10 |
 
 ## Phase 1 calibration (do this first)
-1. Mount the camera firmly. Measure lens height and upward tilt; enter
-   `CAMERA_HEIGHT_INCHES` and `CAMERA_PITCH_DEGREES` in `HiveReader`.
-2. Put the robot at HOME. Run `Camera Check`.
-3. With our near CELL up press D-pad up; tip it down and press D-pad down.
-4. Enter the suggested number in `CELL_UP_HEIGHT_INCHES`.
-5. Tip the HIVE 20 times and count correct verdicts. Also try it from a few inches off the spot.
+1. Mount the camera firmly. Measure the lens height from the floor and enter it in
+   `HiveReader.CAMERA_HEIGHT_INCHES`. Install the code.
+2. Put the robot where the camera can see our near CELL. Run `Camera Check`.
+3. Press D-pad up if that CELL is up (D-pad down if it is down). Enter the angle shown in
+   `CAMERA_PITCH_DEGREES` and install again.
+4. The near CELL height should now read about 59.5 in. when up and 36.6 in. when down.
+5. Tip the HIVE 20 times and count correct verdicts. Also try from a few inches off the spot.
 
-The code assumes the camera is upright and faces the same way as the launcher.
+The threshold comes from the official field drawings. The code assumes the camera is upright
+and faces the same way as the launcher.
+
+## Hardware ideas (check cost, size rules and time before building)
+1. 3D-printed camera mount that cannot move. A bumped camera ruins the calibration.
+2. 3D-printed gate or ramp so exactly one POLLEN reaches the flywheel at a time.
+3. 3D-printed hood to set and repeat the launch angle.
+4. More flywheel mass, so speed swings and drops less between shots.
+5. FLOWER intake: a flexible printed finger or small compliant wheel. The opening is about
+   3.55 in. tall and 3.57 in. deep, and the POLLEN sits in a 0.4 in. ring (manual section 9.7).
+6. Color/distance sensor to count POLLEN.
+7. Odometry computer and two pods, after the qualifier.
 
 ## Before every match
 - Charged battery, camera cable seated, `Camera Check` shows STREAMING.

@@ -327,6 +327,9 @@ public class BiobuzzAuto extends LinearOpMode {
             if (!opModeIsActive() || autoClock.seconds() > AUTO_SECONDS - reserve) {
                 break;
             }
+            // Shows on the Driver Station, to match a missed shot with its speed.
+            telemetry.addData("Shot " + shot + " speed", "%.0f", robot.getLauncherVelocity());
+            telemetry.update();
             if (INTAKE_WHILE_FEEDING) robot.setIntakePower(RobotHardware.INTAKE_POWER);
             robot.feed(true);
             pause(FEED_SECONDS);
@@ -357,6 +360,7 @@ public class BiobuzzAuto extends LinearOpMode {
     /** Waits for the flywheel to reach speed; gives up after a timeout so we never get stuck. */
     private void waitForLauncher() {
         ElapsedTime timer = new ElapsedTime();
+        robot.restartSteadyCheck();
         while (opModeIsActive() && !robot.launcherAtSpeed() && timer.seconds() < SPINUP_TIMEOUT) {
             telemetry.addData("Launcher", "%.0f / %.0f t/s",
                     robot.getLauncherVelocity(), robot.getLauncherSetVelocity());

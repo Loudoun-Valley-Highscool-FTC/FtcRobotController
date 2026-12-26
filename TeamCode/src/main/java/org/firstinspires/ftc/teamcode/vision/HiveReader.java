@@ -8,10 +8,16 @@ import org.firstinspires.ftc.vision.apriltag.AprilTagClusterDetection;
 /** Reads which way our HIVE is tilted from the camera. */
 public class HiveReader {
 
-    // ---------------- Measure these with the "Camera Check" op mode ----------------
-    public static final double CAMERA_HEIGHT_INCHES = 10;  // lens above the floor
-    public static final double CAMERA_PITCH_DEGREES = 30;  // tilt above level
-    public static final double CELL_UP_HEIGHT_INCHES = 20; // halfway between up and down
+    // ---------------- Measure these for our robot ----------------
+    public static final double CAMERA_HEIGHT_INCHES = 12;  // MEASURE: lens above the floor
+    public static final double CAMERA_PITCH_DEGREES = 30;  // from "Camera Check"
+
+    // From Competition Manual figure 9-10: the camera reports the centre of the CELL opening,
+    // which is about 59.5 in. high when the CELL is up and 36.6 in. when it is down.
+    public static final double CELL_UP_CENTER_INCHES   = 59.5;
+    public static final double CELL_DOWN_CENTER_INCHES = 36.6;
+    public static final double CELL_UP_HEIGHT_INCHES =
+            (CELL_UP_CENTER_INCHES + CELL_DOWN_CENTER_INCHES) / 2;
 
     private static final int AGREEING_READS = 5; // one bad frame must not decide
     private static final long READ_GAP_MS = 40;

@@ -23,6 +23,8 @@ public class TeleOpAssist {
     private boolean wasReady = false;
     private boolean flowersWarned = false;
     private boolean parkWarned = false;
+    private boolean wasFeeding = false;
+    private String shotSpeeds = "";
 
     public TeleOpAssist(LinearOpMode opMode, RobotHardware robot) {
         this.opMode = opMode;
@@ -53,6 +55,13 @@ public class TeleOpAssist {
 
         boolean override = opMode.gamepad1.dpad_right;
         boolean feed = feedButton && (ready || override);
+        // Speeds of the latest shots, to match a shot that flies over with its speed.
+        if (feed && !wasFeeding) {
+            shotSpeeds = String.format("%.0f ", robot.getLauncherVelocity()) + shotSpeeds;
+            if (shotSpeeds.length() > 30) shotSpeeds = shotSpeeds.substring(0, 30);
+        }
+        wasFeeding = feed;
+        opMode.telemetry.addData("Shot speeds, newest first", shotSpeeds);
         opMode.telemetry.addData("Feed lock",
                 override ? "OVERRIDDEN" : ready ? "ready" : "waiting for launcher speed");
         return feed;

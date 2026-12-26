@@ -22,6 +22,18 @@ public final class HiveMath {
     }
 
     /**
+     * The camera tilt that puts a target at its known height, or NaN if no tilt can.
+     * Lets the camera measure its own angle from a CELL.
+     */
+    public static double pitchFromKnownHeight(double cameraHeight, double targetHeight,
+                                              double forward, double up) {
+        double distance = Math.hypot(forward, up);
+        double ratio = (targetHeight - cameraHeight) / distance;
+        if (distance == 0 || Math.abs(ratio) > 1) return Double.NaN;
+        return Math.toDegrees(Math.asin(ratio) - Math.atan2(up, forward));
+    }
+
+    /**
      * @param near      height of the CELL on our side of the HIVE, or NaN if not seen
      * @param far       height of the other CELL, or NaN if not seen
      * @param threshold a CELL above this height is the upward one

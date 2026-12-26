@@ -18,7 +18,7 @@ public class AutoDrive {
     // ---------------- Measure these with the Drive Calibration op mode ----------------
     public static final double INCHES_PER_SECOND  = 24;   // driving at CALIBRATION_POWER
     public static final double DEGREES_PER_SECOND = 180;  // turning at CALIBRATION_POWER
-    public static final double TICKS_PER_INCH     = 45;   // drive encoder ticks
+    public static final double TICKS_PER_INCH     = 45;   // goBILDA 19.2:1 motor, 96 mm wheel
     // Which way the Control Hub is mounted (needed for the gyro).
     private static final RevHubOrientationOnRobot.LogoFacingDirection HUB_LOGO =
             RevHubOrientationOnRobot.LogoFacingDirection.UP;

@@ -22,10 +22,12 @@ public class RobotHardware {
     public static final double INTAKE_POWER    = 1.0;
     // Launcher uses encoder velocity control (ticks/sec) for consistent shots. Tune on field.
     public static final double LAUNCHER_VELOCITY      = 1600;  // target ticks/sec
-    public static final double LAUNCHER_VELOCITY_STEP = 100;   // per dpad press
+    public static final double LAUNCHER_VELOCITY_STEP = 25;    // per dpad press
     public static final double LAUNCHER_VELOCITY_MIN  = 0;
     public static final double LAUNCHER_VELOCITY_MAX  = 2800;  // GoBILDA 5202/3/4 free speed (28 CPR @ 6000 RPM)
     public static final double LAUNCHER_AT_SPEED_TOL  = 50;    // "at speed" window
+    // The speed must stay in the window this long, so a wheel swinging past it does not count.
+    public static final double LAUNCHER_STEADY_SECONDS = 0.15;
     // Set from the "Launcher PIDF Tuner" op mode, then turn USE_CUSTOM_PIDF on.
     public static final boolean USE_CUSTOM_PIDF = false;
     public static final double LAUNCHER_P = 10;
@@ -51,6 +53,7 @@ public class RobotHardware {
     private CRServo guider;
 
     private double launcherVelocity = LAUNCHER_VELOCITY;
+    private long inWindowSince = 0; // 0 = the launcher is not at speed
 
     private double currentLeftPower = 0.0;
     private double currentRightPower = 0.0;
@@ -227,9 +230,19 @@ public class RobotHardware {
         launcher.setVelocity(on ? launcherVelocity : 0);
     }
 
-    /** True once the flywheel is spinning within tolerance of its target velocity. */
+    /** True once the flywheel has stayed within tolerance of its target for a moment. */
     public boolean launcherAtSpeed() {
-        return Math.abs(launcher.getVelocity() - launcherVelocity) < LAUNCHER_AT_SPEED_TOL;
+        if (Math.abs(launcher.getVelocity() - launcherVelocity) >= LAUNCHER_AT_SPEED_TOL) {
+            inWindowSince = 0;
+            return false;
+        }
+        if (inWindowSince == 0) inWindowSince = System.nanoTime();
+        return (System.nanoTime() - inWindowSince) / 1e9 >= LAUNCHER_STEADY_SECONDS;
+    }
+
+    /** Makes the steady-speed wait start again, for example before the next shot. */
+    public void restartSteadyCheck() {
+        inWindowSince = 0;
     }
 
     public void changeLauncherVelocity(double delta) {
