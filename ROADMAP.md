@@ -26,8 +26,8 @@ Do them in order. Move on only when the "ready when" line is true.
 | 1 | Camera works and reads the HIVE tilt | `HiveReader`, `HiveMath`, `Camera Check` | Built, needs calibration | Right verdict 20/20, up and down, from HOME |
 | 2 | Drive accurately | `AutoDrive`, `Drive Calibration` | Built, needs calibration | Ends within a few inches, 10/10 |
 | 3 | Shoot the 4 preloads in auto | `BiobuzzAuto` FIRST_SHOT, `Launcher PIDF Tuner` | Built, needs tuning | 4/4 POLLEN in the CELL, 9 runs of 10 |
-| 4 | Pre-match check and clean OpMode list | new `PreMatchCheck`: battery, motors, servos, camera | Not started | Run before every match |
-| 5 | Faster TeleOp cycles | cycle timer on telemetry, one-button aim + spin up + feed | Not started | Cycle time measured and falling |
+| 4 | Pre-match check and clean OpMode list | new `PreMatchCheck`: battery, motors, servos, camera | Built, needs testing | Run before every match |
+| 5 | Faster TeleOp cycles | cycle timer (built), one-button aim + spin up + feed (not started) | Partly built | Cycle time measured and falling |
 | 6 | Faster launcher recovery | bang-bang spin-up plus feedforward, if PIDF is not enough | Not started | No slowdown between the 4 shots |
 | 7 | Never carry more than 4 | distance/color sensor or intake motor current | Needs hardware decision | Intake stops itself |
 | 8 | Longer auto (more TIPS) | odometry (goBILDA Pinpoint), then path following | Needs hardware decision | FLOWER_CYCLE works 8 runs of 10 |
@@ -56,6 +56,7 @@ and faces the same way as the launcher.
 7. Odometry computer and two pods, after the qualifier.
 
 ## Before every match
+- Run `Pre-Match Check`: battery, parts and camera.
 - Charged battery, camera cable seated, `Camera Check` shows STREAMING.
 - Correct OpMode, alliance, start side and plan selected. Auto defaults to `LEAVE_ONLY` with
   the camera off.

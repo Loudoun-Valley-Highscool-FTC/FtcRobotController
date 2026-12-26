@@ -25,6 +25,7 @@ public class TeleOpAssist {
     private boolean parkWarned = false;
     private boolean wasFeeding = false;
     private String shotSpeeds = "";
+    private final CycleTimer cycleTimer = new CycleTimer();
 
     public TeleOpAssist(LinearOpMode opMode, RobotHardware robot) {
         this.opMode = opMode;
@@ -61,6 +62,9 @@ public class TeleOpAssist {
             if (shotSpeeds.length() > 30) shotSpeeds = shotSpeeds.substring(0, 30);
         }
         wasFeeding = feed;
+        cycleTimer.update(feed, clock.seconds());
+        opMode.telemetry.addData("Cycle", "last %.1f s, average %.1f s, %d done",
+                cycleTimer.last(), cycleTimer.average(), cycleTimer.cycles());
         opMode.telemetry.addData("Shot speeds, newest first", shotSpeeds);
         opMode.telemetry.addData("Feed lock",
                 override ? "OVERRIDDEN" : ready ? "ready" : "waiting for launcher speed");

@@ -18,6 +18,10 @@ ones. Tick a box only after seeing it work. Write failures in the notes at the b
 - [ ] `Guider Test`: feeds toward the launcher
 - [ ] `Launcher Test`: spins the correct way and shows a speed (not 0)
 
+- [ ] `Pre-Match Check`: no missing parts; with wheels off the ground, A shows OK for both
+      drive motors and the launcher, and the intake and feeder move
+- [ ] Unplug one encoder cable: `Pre-Match Check` reports it. Plug it back in
+
 ## 3. Camera (`Camera Check`)
 - [ ] Shows STREAMING and FPS above 0
 - [ ] Sees our cell with the RED setting and again with BLUE
@@ -47,6 +51,7 @@ ones. Tick a box only after seeing it work. Write failures in the notes at the b
 - [ ] Feeding is blocked until the launcher is at speed, and the controller rumbles when ready
 - [ ] Holding D-pad right overrides the block
 - [ ] D-pad up/down changes launcher speed by 25
+- [ ] Cycle time on the screen counts one cycle per group of shots; note each driver's average
 - [ ] Rumbles at 60 s (flowers open) and 100 s (go park)
 - [ ] Denver only: choose alliance before start, hold B to aim at the upward cell, Y slow mode
 - [ ] Denver only: aiming does not undo the driver's speed change
